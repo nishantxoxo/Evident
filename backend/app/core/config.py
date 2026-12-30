@@ -22,6 +22,16 @@ class Settings(BaseSettings):
         default="postgresql+asyncpg://evident:evident_dev_password@localhost:5433/evident"
     )
     redis_url: str = "redis://localhost:6379/0"
+    minio_endpoint: str = "localhost:9000"
+    minio_access_key: str = "evident"
+    minio_secret_key: str = "evident_dev_password"
+    minio_bucket: str = "evident-documents"
+    minio_secure: bool = False
+    max_upload_size_bytes: int = 50 * 1024 * 1024
+    fixed_chunk_size_tokens: int = 512
+    fixed_chunk_overlap_tokens: int = 64
+    chunking_strategy: str = "fixed"
+    chunking_version: str = "1"
     cors_origins: str = "http://localhost:3000"
     gemini_api_key: str = ""
 

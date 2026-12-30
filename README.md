@@ -81,7 +81,32 @@ docker compose down
 ```
 
 ## Current implementation status
+Implemented in Phase 1: monorepo structure, Next.js shell, FastAPI application factory, versioned routing, structured health checks, SQLAlchemy/Alembic foundation, initial entities, PostgreSQL/pgvector infrastructure, Redis, and MinIO configuration.
 
-Implemented: monorepo structure, Next.js shell, FastAPI application factory, versioned routing, structured health checks, SQLAlchemy/Alembic foundation, initial User/Workspace/Document models, PostgreSQL/pgvector infrastructure, Redis, and MinIO configuration.
+Implemented in Phase 2: PDF upload validation and SHA-256 deduplication, MinIO storage abstraction, DocumentChunk persistence, PyMuPDF parsing, fixed-size and structure-aware chunking, Celery ingestion tasks, processing/status/reprocess/delete APIs, and ingestion tests.
 
-Not implemented in this phase: PDF ingestion, embeddings, vector search, hybrid retrieval, RRF, reranking, Gemini generation, claim verification, contradiction detection, and evaluation tooling.
+Not implemented: embeddings, vector search, hybrid retrieval, RRF, reranking, Gemini generation, claim verification, contradiction detection, and evaluation tooling.
+
+Start the Celery worker on Windows:
+
+```powershell
+cd backend
+.venv\Scripts\Activate.ps1
+celery -A app.workers.celery_app.celery_app worker --pool=solo --loglevel=INFO
+```
+
+Upload a PDF:
+
+```powershell
+Invoke-RestMethod `
+  -Uri "http://localhost:8000/api/v1/workspaces/<workspace-id>/documents" `
+  -Method Post `
+  -Form @{ file = Get-Item ".\document.pdf" }
+```
+
+List documents and inspect processing:
+
+```powershell
+Invoke-RestMethod "http://localhost:8000/api/v1/workspaces/<workspace-id>/documents?page=1&page_size=20"
+Invoke-RestMethod "http://localhost:8000/api/v1/documents/<document-id>/status"
+```
