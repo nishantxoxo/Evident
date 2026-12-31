@@ -1,0 +1,42 @@
+{
+  "chunks": [
+    {
+      "id": "async-processing",
+      "filename": "processing.md",
+      "content": "Uploaded documents are processed asynchronously by a Celery worker. The worker retrieves the source PDF from object storage, parses pages, persists document chunks, and then schedules local embedding generation."
+    },
+    {
+      "id": "object-storage",
+      "filename": "storage.md",
+      "content": "Original PDF files are stored in MinIO under unique workspace-scoped object keys. PostgreSQL stores the document metadata and the object key, not the file bytes."
+    },
+    {
+      "id": "vector-search",
+      "filename": "retrieval.md",
+      "content": "Semantic search encodes the query locally and performs cosine-distance ordering in PostgreSQL with pgvector, constrained to a single workspace and compatible model revision."
+    },
+    {
+      "id": "failed-recovery",
+      "filename": "recovery.md",
+      "content": "When embedding generation fails, the embedding row records an error and can be retried by the worker or discovered by the backfill command."
+    }
+  ],
+  "queries": [
+    {
+      "query": "How are uploaded documents parsed and embedded?",
+      "relevant_chunk_ids": ["async-processing"]
+    },
+    {
+      "query": "Where does Evident keep the original PDF?",
+      "relevant_chunk_ids": ["object-storage"]
+    },
+    {
+      "query": "How does semantic search rank passages?",
+      "relevant_chunk_ids": ["vector-search"]
+    },
+    {
+      "query": "What happens after an embedding task fails?",
+      "relevant_chunk_ids": ["failed-recovery"]
+    }
+  ]
+}

@@ -85,9 +85,43 @@ Implemented in Phase 1: monorepo structure, Next.js shell, FastAPI application f
 
 Implemented in Phase 2: PDF upload validation and SHA-256 deduplication, MinIO storage abstraction, DocumentChunk persistence, PyMuPDF parsing, fixed-size and structure-aware chunking, Celery ingestion tasks, processing/status/reprocess/delete APIs, and ingestion tests.
 
-Not implemented: embeddings, vector search, hybrid retrieval, RRF, reranking, Gemini generation, claim verification, contradiction detection, and evaluation tooling.
+Implemented in Phase 3: local BGE Small embeddings, model-versioned `ChunkEmbedding` records, Celery embedding tasks and backfill, workspace-scoped pgvector cosine search, embedding status, and a small retrieval evaluation suite.
+
+Not implemented: hybrid retrieval, RRF, cross-encoder reranking, Gemini generation, claim verification, and contradiction detection.
 
 Start the Celery worker on Windows:
+
+```powershell
+
+Semantic search:
+
+```powershell
+Invoke-RestMethod `
+  -Uri "http://localhost:8000/api/v1/workspaces/<workspace-id>/search" `
+  -Method Post `
+  -ContentType "application/json" `
+  -Body '{"query":"How are uploaded PDFs processed?","top_k":5}'
+```
+
+Embedding status and backfill:
+
+```powershell
+Invoke-RestMethod "http://localhost:8000/api/v1/documents/<document-id>/embeddings/status"
+cd backend
+.\.venv\Scripts\python.exe -m app.cli backfill-embeddings --batch-size 250
+# Optionally target one isolated or known document:
+.\.venv\Scripts\python.exe -m app.cli backfill-embeddings --document-id <document-id>
+```
+
+The sample retrieval benchmark requires PostgreSQL, the model weights, and the same configured model identity:
+
+```powershell
+cd backend
+$env:PYTHONPATH = "."
+.\.venv\Scripts\python.exe ..\evaluation\run.py
+```
+
+Start the Celery worker:
 
 ```powershell
 cd backend
