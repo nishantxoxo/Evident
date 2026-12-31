@@ -20,6 +20,8 @@ from app.core.exceptions import (
 from app.db.session import AsyncSessionLocal, engine
 from app.models.document import Document
 from app.models.document_chunk import DocumentChunk
+from app.models.chunk_embedding import ChunkEmbedding
+from app.services.embeddings.service import get_embedding_identity
 from app.services.ingestion.chunking import create_chunking_strategy
 from app.services.ingestion.parser import PyMuPdfParser
 from app.services.storage import MinioStorage
@@ -104,24 +106,43 @@ async def _process_document(document_id: uuid.UUID, workspace_id: uuid.UUID) -> 
             await session.execute(
                 delete(DocumentChunk).where(DocumentChunk.document_id == document_id)
             )
+            persisted_chunks: list[DocumentChunk] = []
             for chunk in chunks:
-                session.add(
-                    DocumentChunk(
-                        document_id=document_id,
-                        workspace_id=workspace_id,
-                        chunk_index=chunk.chunk_index,
-                        content=chunk.content,
-                        token_count=chunk.token_count,
-                        page_start=chunk.page_start,
-                        page_end=chunk.page_end,
-                        char_start=chunk.char_start,
-                        char_end=chunk.char_end,
-                        section_path=chunk.section_path,
-                        bounding_boxes=chunk.bounding_boxes,
-                        chunking_strategy=chunk.chunking_strategy,
-                        chunking_version=chunk.chunking_version,
-                    )
+                persisted_chunk = DocumentChunk(
+                    document_id=document_id,
+                    workspace_id=workspace_id,
+                    chunk_index=chunk.chunk_index,
+                    content=chunk.content,
+                    token_count=chunk.token_count,
+                    page_start=chunk.page_start,
+                    page_end=chunk.page_end,
+                    char_start=chunk.char_start,
+                    char_end=chunk.char_end,
+                    section_path=chunk.section_path,
+                    bounding_boxes=chunk.bounding_boxes,
+                    chunking_strategy=chunk.chunking_strategy,
+                    chunking_version=chunk.chunking_version,
                 )
+                session.add(persisted_chunk)
+                persisted_chunks.append(persisted_chunk)
+            await session.flush()
+
+            identity = get_embedding_identity(settings)
+            pending_embeddings = [
+                ChunkEmbedding(
+                    chunk_id=persisted_chunk.id,
+                    model_name=identity.model_name,
+                    model_revision=identity.model_revision,
+                    dimensions=identity.dimensions,
+                    preprocessing_version=identity.preprocessing_version,
+                    normalization_config=identity.normalization_config,
+                    status="pending",
+                )
+                for persisted_chunk in persisted_chunks
+            ]
+            session.add_all(pending_embeddings)
+            await session.flush()
+            embedding_ids = [str(embedding.id) for embedding in pending_embeddings]
 
             document.title = parsed.title or document.filename
             document.page_count = parsed.page_count
@@ -134,6 +155,21 @@ async def _process_document(document_id: uuid.UUID, workspace_id: uuid.UUID) -> 
             )
             document.processed_at = datetime.now(timezone.utc)
             await session.commit()
+
+        for offset in range(0, len(embedding_ids), settings.embedding_batch_size):
+            batch_ids = embedding_ids[offset : offset + settings.embedding_batch_size]
+            try:
+                celery_app.send_task(
+                    "app.workers.embedding_tasks.generate_embeddings",
+                    args=[batch_ids],
+                )
+            except Exception:
+                logger.exception(
+                    "embedding_task_enqueue_failed",
+                    document_id=str(document_id),
+                    workspace_id=str(workspace_id),
+                    pending_embedding_count=len(embedding_ids),
+                )
 
         logger.info(
             "evident_ingestion_completed",

@@ -32,6 +32,13 @@ class Settings(BaseSettings):
     fixed_chunk_overlap_tokens: int = 64
     chunking_strategy: str = "fixed"
     chunking_version: str = "1"
+    embedding_model_name: str = "BAAI/bge-small-en-v1.5"
+    embedding_model_revision: str = "9b09f79fe618f3969e13e52f12c01de64145ebc0"
+    embedding_dimensions: int = 384
+    embedding_device: str = "cpu"
+    embedding_batch_size: int = 32
+    embedding_normalize: bool = True
+    embedding_preprocessing_version: str = "bge-query-instruction-v1"
     cors_origins: str = "http://localhost:3000"
     gemini_api_key: str = ""
 

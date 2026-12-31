@@ -8,7 +8,7 @@ celery_app = Celery(
     "evident",
     broker=settings.redis_url,
     backend=settings.redis_url,
-    include=["app.workers.tasks"],
+    include=["app.workers.tasks", "app.workers.embedding_tasks"],
 )
 celery_app.conf.update(
     task_track_started=True,

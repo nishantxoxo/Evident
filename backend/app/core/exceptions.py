@@ -16,3 +16,7 @@ class PermanentParsingError(ParsingError):
 
 class TransientProcessingError(EvidentError):
     pass
+
+
+class EmbeddingError(EvidentError):
+    pass

@@ -15,4 +15,6 @@ structlog==24.4.0
 PyMuPDF==1.25.1
 minio==7.2.20
 tiktoken==0.9.0
+sentence-transformers==5.2.3
+pgvector==0.4.2
 
