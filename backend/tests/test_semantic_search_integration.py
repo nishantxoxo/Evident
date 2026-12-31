@@ -151,6 +151,9 @@ def test_search_filters_incompatible_embeddings_and_worker_is_idempotent(monkeyp
             def release(self) -> None:
                 return None
 
+            def owned(self) -> bool:
+                return True
+
         monkeypatch.setattr(
             embedding_tasks.redis_client,
             "lock",

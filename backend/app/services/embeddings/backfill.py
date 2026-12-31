@@ -1,4 +1,5 @@
 import uuid
+from datetime import datetime, timedelta, timezone
 
 import structlog
 from sqlalchemy import and_, or_, select
@@ -8,6 +9,7 @@ from app.core.config import get_settings
 from app.db.session import AsyncSessionLocal
 from app.models.chunk_embedding import ChunkEmbedding
 from app.models.document_chunk import DocumentChunk
+from app.services.embeddings.constants import EMBEDDING_STALE_AFTER_SECONDS
 from app.services.embeddings.service import get_embedding_identity
 
 logger = structlog.get_logger("evident.embedding_backfill")
@@ -16,6 +18,7 @@ logger = structlog.get_logger("evident.embedding_backfill")
 async def backfill_pending_embeddings(
     batch_size: int = 250,
     max_chunks: int | None = None,
+    document_id: uuid.UUID | None = None,
 ) -> int:
     if batch_size < 1:
         raise ValueError("batch_size must be greater than zero")
@@ -37,18 +40,27 @@ async def backfill_pending_embeddings(
             ChunkEmbedding.preprocessing_version == identity.preprocessing_version,
             ChunkEmbedding.normalization_config == identity.normalization_config,
         )
+        stale_before = datetime.now(timezone.utc) - timedelta(
+            seconds=EMBEDDING_STALE_AFTER_SECONDS
+        )
         statement = (
             select(DocumentChunk.id, ChunkEmbedding.id, ChunkEmbedding.status)
             .outerjoin(ChunkEmbedding, identity_join)
             .where(
                 or_(
                     ChunkEmbedding.id.is_(None),
-                    ChunkEmbedding.status.in_(["pending", "failed", "processing"]),
+                    ChunkEmbedding.status.in_(["pending", "failed"]),
+                    and_(
+                        ChunkEmbedding.status == "processing",
+                        ChunkEmbedding.updated_at < stale_before,
+                    ),
                 )
             )
             .order_by(DocumentChunk.id)
             .limit(page_size)
         )
+        if document_id is not None:
+            statement = statement.where(DocumentChunk.document_id == document_id)
         if last_chunk_id is not None:
             statement = statement.where(DocumentChunk.id > last_chunk_id)
 

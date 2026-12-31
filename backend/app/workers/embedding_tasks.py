@@ -12,6 +12,7 @@ from app.core.exceptions import EmbeddingError
 from app.db.session import AsyncSessionLocal, engine
 from app.models.chunk_embedding import ChunkEmbedding
 from app.models.document_chunk import DocumentChunk
+from app.services.embeddings.constants import EMBEDDING_LOCK_TIMEOUT_SECONDS
 from app.services.embeddings.service import EmbeddingService, get_embedding_identity
 from app.workers.celery_app import celery_app
 
@@ -32,8 +33,14 @@ def _run_async(awaitable):
     return asyncio.run(_run_and_dispose(awaitable))
 
 
-async def _reserve_embeddings(embedding_ids: list[uuid.UUID]) -> list[tuple[uuid.UUID, str]]:
+async def _reserve_embeddings(
+    embedding_ids: list[uuid.UUID],
+    allow_processing: bool = False,
+) -> list[tuple[uuid.UUID, str]]:
     identity = get_embedding_identity(settings)
+    eligible_statuses = ["pending", "failed"]
+    if allow_processing:
+        eligible_statuses.append("processing")
     async with AsyncSessionLocal() as session:
         result = await session.execute(
             select(ChunkEmbedding, DocumentChunk.content)
@@ -45,7 +52,7 @@ async def _reserve_embeddings(embedding_ids: list[uuid.UUID]) -> list[tuple[uuid
                 ChunkEmbedding.dimensions == identity.dimensions,
                 ChunkEmbedding.preprocessing_version == identity.preprocessing_version,
                 ChunkEmbedding.normalization_config == identity.normalization_config,
-                ChunkEmbedding.status.in_(["pending", "failed", "processing"]),
+                ChunkEmbedding.status.in_(eligible_statuses),
             )
             .with_for_update(skip_locked=True)
         )
@@ -64,7 +71,7 @@ async def _save_embeddings(
     async with AsyncSessionLocal() as session:
         for embedding_id, vector in records:
             embedding = await session.get(ChunkEmbedding, embedding_id)
-            if embedding is None:
+            if embedding is None or embedding.status != "processing":
                 continue
             embedding.embedding = vector
             embedding.status = "completed"
@@ -73,14 +80,23 @@ async def _save_embeddings(
 
 
 async def _mark_failed(embedding_ids: list[uuid.UUID], error: str) -> None:
+    identity = get_embedding_identity(settings)
     async with AsyncSessionLocal() as session:
         result = await session.scalars(
-            select(ChunkEmbedding).where(ChunkEmbedding.id.in_(embedding_ids))
+            select(ChunkEmbedding).where(
+                ChunkEmbedding.id.in_(embedding_ids),
+                ChunkEmbedding.status == "processing",
+                ChunkEmbedding.model_name == identity.model_name,
+                ChunkEmbedding.model_revision == identity.model_revision,
+                ChunkEmbedding.dimensions == identity.dimensions,
+                ChunkEmbedding.preprocessing_version
+                == identity.preprocessing_version,
+                ChunkEmbedding.normalization_config == identity.normalization_config,
+            )
         )
         for embedding in result.all():
-            if embedding.status != "completed":
-                embedding.status = "failed"
-                embedding.processing_error = error[:4000]
+            embedding.status = "failed"
+            embedding.processing_error = error[:4000]
         await session.commit()
 
 
@@ -97,7 +113,7 @@ def generate_embeddings(self, embedding_ids: list[str]) -> dict[str, int | str]:
     locks = [
         redis_client.lock(
             f"chunk-embedding-lock:{embedding_id}",
-            timeout=1800,
+            timeout=EMBEDDING_LOCK_TIMEOUT_SECONDS,
             blocking_timeout=0,
         )
         for embedding_id in sorted(ids)
@@ -111,11 +127,22 @@ def generate_embeddings(self, embedding_ids: list[str]) -> dict[str, int | str]:
             acquired.append(lock)
 
         try:
-            texts = _run_async(_reserve_embeddings(uuid_ids))
+            texts = _run_async(
+                _reserve_embeddings(
+                    uuid_ids,
+                    allow_processing=self.request.retries > 0,
+                )
+            )
             if not texts:
                 return {"status": "nothing_pending", "completed": 0}
             service = EmbeddingService(settings)
             vectors = service.encode_documents([content for _, content in texts])
+            if not all(lock.owned() for lock in acquired):
+                logger.warning(
+                    "embedding_lock_lost_before_save",
+                    embedding_count=len(texts),
+                )
+                return {"status": "lock_lost", "completed": 0}
             _run_async(
                 _save_embeddings(
                     [
@@ -133,6 +160,12 @@ def generate_embeddings(self, embedding_ids: list[str]) -> dict[str, int | str]:
             )
             return {"status": "completed", "completed": len(texts)}
         except (EmbeddingError, SQLAlchemyError) as exc:
+            if not all(lock.owned() for lock in acquired):
+                logger.warning(
+                    "embedding_lock_lost_during_failure",
+                    embedding_count=len(ids),
+                )
+                return {"status": "lock_lost", "completed": 0}
             if self.request.retries >= self.max_retries:
                 _run_async(_mark_failed(uuid_ids, f"{exc.__class__.__name__}: {exc}"))
                 logger.error(
