@@ -133,6 +133,28 @@ Invoke-RestMethod `
 
 The hybrid benchmark is documented in [hybrid-retrieval.md](docs/hybrid-retrieval.md).
 
+## Ask API (local development only)
+
+The Ask API combines the existing workspace search, bounded evidence context,
+versioned prompt, and structured answer generation:
+
+```powershell
+Invoke-RestMethod `
+  -Uri "http://127.0.0.1:8000/api/v1/workspaces/<workspace-id>/answers" `
+  -Method Post `
+  -ContentType "application/json" `
+  -Body '{"question":"How are uploaded PDFs processed?","retrieval_mode":"hybrid_reranked","top_k":5}'
+```
+
+Optional `document_ids` can restrict retrieval to documents in the workspace.
+The response's `provisional_citations` are model-generated evidence references,
+not verified citations. The API has no caller authentication or workspace
+authorization and is disabled unless `ENVIRONMENT` is `local` or
+`development`. Do not expose it publicly; bind the development server to
+loopback and use only with trusted local data. This is not production-ready
+security. Citation verification and trusted source metadata reconstruction are
+planned separately.
+
 Start the Celery worker:
 
 ```powershell

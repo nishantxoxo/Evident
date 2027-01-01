@@ -56,6 +56,7 @@ class Settings(BaseSettings):
     gemini_temperature: float = Field(default=0.0, ge=0.0, le=2.0)
     gemini_max_output_tokens: int = Field(default=1024, ge=1, le=65536)
     gemini_timeout_seconds: float = Field(default=30.0, gt=0.0, le=300.0)
+    generation_context_token_budget: int = Field(default=6000, ge=1, le=32000)
 
     @property
     def cors_origin_list(self) -> list[str]:
