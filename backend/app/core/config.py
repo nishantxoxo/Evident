@@ -52,6 +52,10 @@ class Settings(BaseSettings):
     reranker_enabled: bool = True
     cors_origins: str = "http://localhost:3000"
     gemini_api_key: str = ""
+    gemini_model_name: str = Field(default="gemini-3.8-flash", min_length=1)
+    gemini_temperature: float = Field(default=0.0, ge=0.0, le=2.0)
+    gemini_max_output_tokens: int = Field(default=1024, ge=1, le=65536)
+    gemini_timeout_seconds: float = Field(default=30.0, gt=0.0, le=300.0)
 
     @property
     def cors_origin_list(self) -> list[str]:

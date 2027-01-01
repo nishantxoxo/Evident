@@ -1,0 +1,216 @@
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, Mock
+
+import httpx
+import pytest
+from google.genai.errors import APIError, ClientError
+from langchain_core.messages import HumanMessage, SystemMessage
+from langchain_google_genai.chat_models import ChatGoogleGenerativeAIError
+
+from app.core.config import Settings
+from app.services.generation import gemini_provider
+from app.services.generation.gemini_provider import GeminiProvider
+from app.services.generation.provider import (
+    ProviderConfigurationError,
+    ProviderError,
+    ProviderRateLimitError,
+    ProviderTimeoutError,
+)
+
+
+def settings(**overrides: object) -> Settings:
+    values = {"gemini_api_key": "test-key", **overrides}
+    return Settings(_env_file=None, **values)
+
+
+class FakeModel:
+    def __init__(
+        self,
+        response: object = None,
+        error: Exception | None = None,
+    ) -> None:
+        self.response = response or SimpleNamespace(content="generated text")
+        self.error = error
+        self.ainvoke = AsyncMock(side_effect=self._ainvoke)
+        self.received_messages = None
+
+    async def _ainvoke(self, messages: list[object]) -> object:
+        self.received_messages = messages
+        if self.error is not None:
+            raise self.error
+        return self.response
+
+
+@pytest.mark.asyncio
+async def test_model_is_initialized_lazily_and_reused(monkeypatch) -> None:
+    model = FakeModel()
+    constructor = Mock(return_value=model)
+    monkeypatch.setattr(gemini_provider, "ChatGoogleGenerativeAI", constructor)
+    provider = GeminiProvider(settings())
+
+    assert constructor.call_count == 0
+    assert await provider.generate("system", "first question") == "generated text"
+    assert await provider.generate("system", "second question") == "generated text"
+
+    constructor.assert_called_once()
+    assert model.ainvoke.await_count == 2
+
+
+@pytest.mark.asyncio
+async def test_model_configuration_and_prompt_are_forwarded(monkeypatch) -> None:
+    model = FakeModel()
+    constructor = Mock(return_value=model)
+    monkeypatch.setattr(gemini_provider, "ChatGoogleGenerativeAI", constructor)
+    provider = GeminiProvider(
+        settings(
+            gemini_model_name="configured-flash",
+            gemini_temperature=0.4,
+            gemini_max_output_tokens=2048,
+            gemini_timeout_seconds=45.0,
+        )
+    )
+
+    await provider.generate("system instructions", "user question")
+
+    constructor.assert_called_once_with(
+        model="configured-flash",
+        temperature=0.4,
+        max_tokens=2048,
+        request_timeout=45.0,
+        api_key="test-key",
+    )
+    assert isinstance(model.received_messages[0], SystemMessage)
+    assert model.received_messages[0].content == "system instructions"
+    assert isinstance(model.received_messages[1], HumanMessage)
+    assert model.received_messages[1].content == "user question"
+    model.ainvoke.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_response_text_is_returned_and_text_blocks_are_joined(monkeypatch) -> None:
+    model = FakeModel(
+        response=SimpleNamespace(
+            content=[{"text": "first"}, {"text": "second"}]
+        )
+    )
+    monkeypatch.setattr(
+        gemini_provider,
+        "ChatGoogleGenerativeAI",
+        Mock(return_value=model),
+    )
+
+    assert (
+        await GeminiProvider(settings()).generate("system", "question")
+        == "firstsecond"
+    )
+
+
+@pytest.mark.asyncio
+async def test_missing_api_key_fails_before_model_initialization(monkeypatch) -> None:
+    constructor = Mock()
+    monkeypatch.setattr(gemini_provider, "ChatGoogleGenerativeAI", constructor)
+    provider = GeminiProvider(settings(gemini_api_key="  "))
+
+    with pytest.raises(ProviderConfigurationError, match="API key"):
+        await provider.generate("system", "question")
+
+    constructor.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_timeout_is_translated(monkeypatch) -> None:
+    model = FakeModel(error=TimeoutError("private transport detail"))
+    monkeypatch.setattr(
+        gemini_provider,
+        "ChatGoogleGenerativeAI",
+        Mock(return_value=model),
+    )
+
+    with pytest.raises(ProviderTimeoutError, match="timed out") as error:
+        await GeminiProvider(settings()).generate("system", "question")
+
+    assert isinstance(error.value.__cause__, TimeoutError)
+    assert "private transport detail" not in str(error.value)
+
+
+@pytest.mark.asyncio
+async def test_http_timeout_is_translated(monkeypatch) -> None:
+    model = FakeModel(error=httpx.ReadTimeout("transport detail"))
+    monkeypatch.setattr(
+        gemini_provider,
+        "ChatGoogleGenerativeAI",
+        Mock(return_value=model),
+    )
+
+    with pytest.raises(ProviderTimeoutError):
+        await GeminiProvider(settings()).generate("system", "question")
+
+
+@pytest.mark.asyncio
+async def test_quota_error_wrapped_by_langchain_is_rate_limited(monkeypatch) -> None:
+    client_error = ClientError(
+        429,
+        {"message": "quota exceeded", "status": "RESOURCE_EXHAUSTED"},
+    )
+    wrapped_error = ChatGoogleGenerativeAIError("request failed")
+    wrapped_error.__cause__ = client_error
+    model = FakeModel(error=wrapped_error)
+    monkeypatch.setattr(
+        gemini_provider,
+        "ChatGoogleGenerativeAI",
+        Mock(return_value=model),
+    )
+
+    with pytest.raises(ProviderRateLimitError, match="quota limit") as error:
+        await GeminiProvider(settings()).generate("system", "question")
+
+    assert error.value.__cause__ is wrapped_error
+
+
+@pytest.mark.asyncio
+async def test_direct_rate_limit_error_is_translated(monkeypatch) -> None:
+    model = FakeModel(
+        error=APIError(
+            429,
+            {"message": "rate limited", "status": "RESOURCE_EXHAUSTED"},
+        )
+    )
+    monkeypatch.setattr(
+        gemini_provider,
+        "ChatGoogleGenerativeAI",
+        Mock(return_value=model),
+    )
+
+    with pytest.raises(ProviderRateLimitError):
+        await GeminiProvider(settings()).generate("system", "question")
+
+
+@pytest.mark.asyncio
+async def test_other_provider_error_is_translated_without_prompt_details(
+    monkeypatch,
+) -> None:
+    model = FakeModel(error=ChatGoogleGenerativeAIError("provider internals"))
+    monkeypatch.setattr(
+        gemini_provider,
+        "ChatGoogleGenerativeAI",
+        Mock(return_value=model),
+    )
+
+    with pytest.raises(ProviderError, match="request failed") as error:
+        await GeminiProvider(settings()).generate("secret prompt", "private query")
+
+    assert "secret prompt" not in str(error.value)
+    assert "private query" not in str(error.value)
+
+
+@pytest.mark.asyncio
+async def test_server_timeout_status_is_translated(monkeypatch) -> None:
+    model = FakeModel(error=APIError(504, {"message": "gateway timeout"}))
+    monkeypatch.setattr(
+        gemini_provider,
+        "ChatGoogleGenerativeAI",
+        Mock(return_value=model),
+    )
+
+    with pytest.raises(ProviderTimeoutError):
+        await GeminiProvider(settings()).generate("system", "question")
