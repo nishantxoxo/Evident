@@ -5,7 +5,7 @@ from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator
 
 
 class GeneratedCitation(BaseModel):
-    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    model_config = ConfigDict(extra="forbid")
 
     evidence_id: str = Field(
         min_length=1,
@@ -15,6 +15,13 @@ class GeneratedCitation(BaseModel):
         min_length=1,
         description="Text from supplied evidence that supports the answer.",
     )
+
+    @field_validator("evidence_id", "supporting_text")
+    @classmethod
+    def citation_text_must_not_be_blank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("Citation text must not be blank")
+        return value
 
 
 class GeneratedAnswer(BaseModel):
@@ -74,17 +81,40 @@ class RetrievalMetadata(BaseModel):
     excluded_evidence_count: int
     context_token_count: int
     context_token_budget: int
+    latency_ms: float = Field(ge=0)
 
 
 class GenerationMetadata(BaseModel):
     model_name: str
     prompt_version: str
     status: Literal["completed", "skipped"]
+    latency_ms: float | None = Field(default=None, ge=0)
+    input_tokens: int | None = Field(default=None, ge=0)
+    output_tokens: int | None = Field(default=None, ge=0)
+
+
+class VerifiedCitation(BaseModel):
+    evidence_id: str = Field(
+        description="Server-assigned evidence identifier for the validated source.",
+    )
+    supporting_text: str = Field(
+        description=(
+            "Original model quotation validated as a literal passage from evidence; "
+            "this does not establish semantic entailment."
+        ),
+    )
+    document_id: UUID
+    filename: str
+    chunk_id: UUID
+    page_start: int | None
+    page_end: int | None
 
 
 class AskResponse(BaseModel):
     answer: str
     insufficient_evidence: bool
-    provisional_citations: list[GeneratedCitation]
+    verified_citations: list[VerifiedCitation]
+    citation_validation_status: Literal["verified", "not_applicable"]
     retrieval: RetrievalMetadata
     generation: GenerationMetadata
+    total_latency_ms: float = Field(ge=0)

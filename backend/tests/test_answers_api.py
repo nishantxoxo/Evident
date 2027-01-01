@@ -9,9 +9,9 @@ from app.core.config import Settings, get_settings
 from app.schemas.answers import (
     AskRequest,
     AskResponse,
-    GeneratedCitation,
     GenerationMetadata,
     RetrievalMetadata,
+    VerifiedCitation,
 )
 from app.services.generation.provider import (
     ProviderConfigurationError,
@@ -20,6 +20,7 @@ from app.services.generation.provider import (
     ProviderRateLimitError,
     ProviderTimeoutError,
 )
+from app.services.citations.validator import CitationValidationError
 from app.services.generation.service import AnswerGenerationResult
 
 
@@ -31,12 +32,18 @@ def answer_response() -> AskResponse:
     return AskResponse(
         answer="A supported answer.",
         insufficient_evidence=False,
-        provisional_citations=[
-            GeneratedCitation(
+        verified_citations=[
+            VerifiedCitation(
                 evidence_id="E1",
                 supporting_text="The supplied passage.",
+                document_id=DOCUMENT_ID,
+                filename="trusted.pdf",
+                chunk_id=uuid.UUID(int=902),
+                page_start=1,
+                page_end=1,
             )
         ],
+        citation_validation_status="verified",
         retrieval=RetrievalMetadata(
             retrieval_mode="hybrid",
             top_k=3,
@@ -48,12 +55,17 @@ def answer_response() -> AskResponse:
             excluded_evidence_count=0,
             context_token_count=100,
             context_token_budget=6000,
+            latency_ms=12.5,
         ),
         generation=GenerationMetadata(
             model_name="gemini-test",
             prompt_version="v1",
             status="completed",
+            latency_ms=48.2,
+            input_tokens=80,
+            output_tokens=25,
         ),
+        total_latency_ms=62.1,
     )
 
 
@@ -111,16 +123,30 @@ def test_answer_endpoint_response_contract_and_dependency_injection(
     assert set(payload) == {
         "answer",
         "insufficient_evidence",
-        "provisional_citations",
+        "verified_citations",
+        "citation_validation_status",
         "retrieval",
         "generation",
+        "total_latency_ms",
     }
-    assert set(payload["provisional_citations"][0]) == {
+    assert set(payload["verified_citations"][0]) == {
         "evidence_id",
         "supporting_text",
+        "document_id",
+        "filename",
+        "chunk_id",
+        "page_start",
+        "page_end",
     }
+    assert payload["verified_citations"][0]["filename"] == "trusted.pdf"
+    assert payload["citation_validation_status"] == "verified"
     assert payload["retrieval"]["retrieval_mode"] == "hybrid"
+    assert payload["retrieval"]["latency_ms"] == 12.5
     assert payload["generation"]["prompt_version"] == "v1"
+    assert payload["generation"]["latency_ms"] == 48.2
+    assert payload["generation"]["input_tokens"] == 80
+    assert payload["generation"]["output_tokens"] == 25
+    assert payload["total_latency_ms"] == 62.1
     assert service.calls[0][0] == WORKSPACE_ID
     assert service.calls[0][1].document_ids == [DOCUMENT_ID]
 
@@ -158,10 +184,20 @@ def test_answer_endpoint_response_contract_and_dependency_injection(
             "Answer provider failed",
             "document text",
         ),
+        (
+            CitationValidationError(
+                "quotation_mismatch",
+                citation_index=1,
+            ),
+            502,
+            "Answer citations could not be validated",
+            "quotation_mismatch",
+        ),
     ],
 )
 def test_provider_errors_return_safe_http_responses(
     client: TestClient,
+    caplog: pytest.LogCaptureFixture,
     exception: Exception,
     status_code: int,
     safe_detail: str,
@@ -175,6 +211,11 @@ def test_provider_errors_return_safe_http_responses(
     assert response.status_code == status_code
     assert response.json() == {"detail": safe_detail}
     assert secret not in response.text
+    assert secret not in caplog.text
+    assert any(
+        getattr(record, "failure_category", None) is not None
+        for record in caplog.records
+    )
 
 
 @pytest.mark.parametrize(

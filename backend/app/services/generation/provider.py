@@ -1,5 +1,7 @@
+from dataclasses import dataclass
+from typing import Protocol, runtime_checkable
+
 from pydantic import BaseModel
-from typing import Protocol
 
 
 class GenerationProviderError(Exception):
@@ -26,6 +28,13 @@ class ProviderOutputError(ProviderError):
     """The provider returned output that does not match the requested schema."""
 
 
+@dataclass(frozen=True)
+class StructuredGenerationResult:
+    output: BaseModel
+    input_tokens: int | None = None
+    output_tokens: int | None = None
+
+
 class GenerationProvider(Protocol):
     async def generate(self, system_prompt: str, user_prompt: str) -> str:
         ...
@@ -38,4 +47,15 @@ class StructuredGenerationProvider(GenerationProvider, Protocol):
         user_prompt: str,
         output_schema: type[BaseModel],
     ) -> BaseModel:
+        ...
+
+
+@runtime_checkable
+class StructuredGenerationWithMetadataProvider(Protocol):
+    async def generate_structured_with_metadata(
+        self,
+        system_prompt: str,
+        user_prompt: str,
+        output_schema: type[BaseModel],
+    ) -> StructuredGenerationResult:
         ...

@@ -7,6 +7,11 @@ from fastapi import HTTPException
 from app.core.config import Settings
 from app.schemas.answers import AskRequest, GeneratedAnswer, GeneratedCitation
 from app.schemas.search import SemanticSearchResponse, SemanticSearchResult
+from app.services.citations.validator import (
+    CitationValidationError,
+    CitationValidator,
+)
+from app.services.generation.provider import StructuredGenerationResult
 from app.services.generation.context import EvidenceContextBuilder
 from app.services.generation.prompt_manager import PromptManager
 from app.services.generation.provider import ProviderOutputError
@@ -118,8 +123,12 @@ def create_service(
     results: list[SemanticSearchResult] | None = None,
     provider: FakeProvider | None = None,
     search_error: Exception | None = None,
+    context_token_budget: int = 6000,
 ):
-    settings = Settings(_env_file=None)
+    settings = Settings(
+        _env_file=None,
+        generation_context_token_budget=context_token_budget,
+    )
     session_factory = FakeSessionFactory()
     search_service = FakeSearchService(search_response(results))
     if search_error is not None:
@@ -132,6 +141,7 @@ def create_service(
         context_builder=EvidenceContextBuilder(settings),
         prompt_manager=PromptManager(),
         provider=fake_provider,
+        citation_validator=CitationValidator(),
     )
     return service, session_factory, search_service, fake_provider
 
@@ -160,13 +170,23 @@ async def test_successful_pipeline_closes_database_before_provider_call() -> Non
     assert schema is GeneratedAnswer
     assert search_service.calls[0][0] is session_factory.session
     assert response.response.answer == "The document is processed into searchable chunks."
-    assert response.response.provisional_citations[0].evidence_id == "E1"
-    assert response.evidence_by_id["E1"].chunk_id == CHUNK_ID
-    assert response.evidence_by_id["E1"].document_id == DOCUMENT_ID
+    assert response.response.verified_citations[0].evidence_id == "E1"
+    assert response.response.citation_validation_status == "verified"
+    assert response.response.verified_citations[0].chunk_id == CHUNK_ID
+    assert response.response.verified_citations[0].document_id == DOCUMENT_ID
+    assert response.evidence_by_id["E1"].source.chunk_id == CHUNK_ID
+    assert response.evidence_by_id["E1"].source.document_id == DOCUMENT_ID
     assert response.response.retrieval.included_evidence_count == 1
     assert response.response.retrieval.retrieved_count == 1
     assert response.response.generation.status == "completed"
     assert response.response.generation.prompt_version == "v1"
+    assert response.response.retrieval.latency_ms >= 0
+    assert response.response.generation.latency_ms is not None
+    assert response.response.generation.input_tokens is None
+    assert response.response.generation.output_tokens is None
+    assert response.response.total_latency_ms >= (
+        response.response.retrieval.latency_ms
+    )
 
 
 @pytest.mark.asyncio
@@ -186,8 +206,29 @@ async def test_no_usable_evidence_abstains_without_provider_call(results) -> Non
     )
 
     assert response.response.insufficient_evidence is True
-    assert response.response.provisional_citations == []
+    assert response.response.verified_citations == []
+    assert response.response.citation_validation_status == "not_applicable"
     assert response.response.generation.status == "skipped"
+    assert response.response.generation.latency_ms is None
+    assert provider.calls == []
+
+
+@pytest.mark.asyncio
+async def test_context_budget_exhaustion_abstains_without_provider_call() -> None:
+    service, _, _, provider = create_service(
+        results=[search_result("Large passage. " * 100)],
+        context_token_budget=1,
+    )
+
+    result = await service.answer(
+        WORKSPACE_ID,
+        AskRequest(question="What happened?"),
+    )
+
+    assert result.response.insufficient_evidence is True
+    assert result.response.retrieval.included_evidence_count == 0
+    assert result.response.retrieval.excluded_evidence_count == 1
+    assert result.response.generation.status == "skipped"
     assert provider.calls == []
 
 
@@ -250,7 +291,7 @@ async def test_invalid_provider_output_is_rejected() -> None:
 
 
 @pytest.mark.asyncio
-async def test_model_generated_citations_are_returned_as_provisional() -> None:
+async def test_model_citations_are_returned_only_after_validation() -> None:
     generated = GeneratedAnswer(
         answer="Supported response.",
         insufficient_evidence=False,
@@ -271,12 +312,81 @@ async def test_model_generated_citations_are_returned_as_provisional() -> None:
         AskRequest(question="Question"),
     )
 
-    assert response.response.provisional_citations == generated.citations
-    assert response.evidence_by_id["E1"].chunk_id == CHUNK_ID
-    assert set(response.response.provisional_citations[0].model_dump()) == {
+    assert len(response.response.verified_citations) == 1
+    assert response.response.verified_citations[0].supporting_text == (
+        generated.citations[0].supporting_text
+    )
+    assert response.response.verified_citations[0].chunk_id == CHUNK_ID
+    assert response.evidence_by_id["E1"].source.chunk_id == CHUNK_ID
+    assert set(response.response.verified_citations[0].model_dump()) == {
         "evidence_id",
         "supporting_text",
+        "document_id",
+        "filename",
+        "chunk_id",
+        "page_start",
+        "page_end",
     }
+
+
+@pytest.mark.asyncio
+async def test_provider_usage_metadata_is_propagated_without_estimation() -> None:
+    class ProviderWithUsage(FakeProvider):
+        async def generate_structured_with_metadata(
+            self,
+            system_prompt: str,
+            user_prompt: str,
+            output_schema: type,
+        ) -> StructuredGenerationResult:
+            output = await self.generate_structured(
+                system_prompt,
+                user_prompt,
+                output_schema,
+            )
+            return StructuredGenerationResult(
+                output=output,
+                input_tokens=31,
+                output_tokens=12,
+            )
+
+    service, _, _, _ = create_service(
+        results=[search_result()],
+        provider=ProviderWithUsage(),
+    )
+
+    response = await service.answer(
+        WORKSPACE_ID,
+        AskRequest(question="Question"),
+    )
+
+    assert response.response.generation.input_tokens == 31
+    assert response.response.generation.output_tokens == 12
+
+
+@pytest.mark.asyncio
+async def test_invalid_model_quotation_fails_generation_without_returning_answer() -> None:
+    generated = GeneratedAnswer(
+        answer="This answer will not be returned.",
+        insufficient_evidence=False,
+        citations=[
+            GeneratedCitation(
+                evidence_id="E1",
+                supporting_text="A fabricated quotation.",
+            )
+        ],
+    )
+    service, _, _, _ = create_service(
+        results=[search_result()],
+        provider=FakeProvider(response=generated),
+    )
+
+    with pytest.raises(CitationValidationError) as error:
+        await service.answer(
+            WORKSPACE_ID,
+            AskRequest(question="Question"),
+        )
+
+    assert error.value.reason == "quotation_mismatch"
 
 
 def test_ask_request_validates_question_mode_top_k_and_document_ids() -> None:

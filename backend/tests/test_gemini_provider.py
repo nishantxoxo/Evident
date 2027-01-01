@@ -18,6 +18,7 @@ from app.services.generation.provider import (
     ProviderOutputError,
     ProviderRateLimitError,
     ProviderTimeoutError,
+    StructuredGenerationWithMetadataProvider,
     StructuredGenerationProvider,
 )
 
@@ -256,6 +257,86 @@ async def test_structured_generation_uses_json_schema_and_returns_model(
         method="json_schema",
     )
     model.ainvoke.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_structured_generation_reports_provider_token_usage(
+    monkeypatch,
+) -> None:
+    expected = GeneratedAnswer(
+        answer="The evidence supports this.",
+        insufficient_evidence=False,
+        citations=[],
+    )
+    raw_message = SimpleNamespace(
+        usage_metadata={
+            "input_tokens": 23,
+            "output_tokens": 9,
+            "total_tokens": 32,
+        }
+    )
+    model = FakeModel(
+        response={
+            "raw": raw_message,
+            "parsed": expected,
+            "parsing_error": None,
+        }
+    )
+    monkeypatch.setattr(
+        gemini_provider,
+        "ChatGoogleGenerativeAI",
+        Mock(return_value=model),
+    )
+    provider = GeminiProvider(settings())
+
+    result = await provider.generate_structured_with_metadata(
+        "System rules",
+        "Question and evidence",
+        GeneratedAnswer,
+    )
+
+    assert result.output == expected
+    assert result.input_tokens == 23
+    assert result.output_tokens == 9
+    model.with_structured_output.assert_called_once_with(
+        GeneratedAnswer,
+        method="json_schema",
+        include_raw=True,
+    )
+    metadata_contract: StructuredGenerationWithMetadataProvider = provider
+    assert callable(metadata_contract.generate_structured_with_metadata)
+
+
+@pytest.mark.asyncio
+async def test_structured_generation_leaves_unreported_usage_missing(
+    monkeypatch,
+) -> None:
+    expected = GeneratedAnswer(
+        answer="No evidence is sufficient.",
+        insufficient_evidence=True,
+        citations=[],
+    )
+    model = FakeModel(
+        response={
+            "raw": SimpleNamespace(content="response without usage metadata"),
+            "parsed": expected,
+            "parsing_error": None,
+        }
+    )
+    monkeypatch.setattr(
+        gemini_provider,
+        "ChatGoogleGenerativeAI",
+        Mock(return_value=model),
+    )
+
+    result = await GeminiProvider(settings()).generate_structured_with_metadata(
+        "system",
+        "question",
+        GeneratedAnswer,
+    )
+
+    assert result.input_tokens is None
+    assert result.output_tokens is None
 
 
 @pytest.mark.asyncio

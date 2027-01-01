@@ -1,3 +1,4 @@
+from collections.abc import Mapping
 from typing import Any, NoReturn
 
 import httpx
@@ -15,6 +16,7 @@ from app.services.generation.provider import (
     ProviderOutputError,
     ProviderRateLimitError,
     ProviderTimeoutError,
+    StructuredGenerationResult,
 )
 
 
@@ -56,14 +58,71 @@ class GeminiProvider:
         user_prompt: str,
         output_schema: type[BaseModel],
     ) -> BaseModel:
+        result = await self._generate_structured(
+            system_prompt,
+            user_prompt,
+            output_schema,
+            include_raw=False,
+        )
+        return result.output
+
+    async def generate_structured_with_metadata(
+        self,
+        system_prompt: str,
+        user_prompt: str,
+        output_schema: type[BaseModel],
+    ) -> StructuredGenerationResult:
+        return await self._generate_structured(
+            system_prompt,
+            user_prompt,
+            output_schema,
+            include_raw=True,
+        )
+
+    async def _generate_structured(
+        self,
+        system_prompt: str,
+        user_prompt: str,
+        output_schema: type[BaseModel],
+        *,
+        include_raw: bool,
+    ) -> StructuredGenerationResult:
         messages = self._format_messages(system_prompt, user_prompt)
         try:
-            structured_model = self._get_model().with_structured_output(
-                output_schema,
-                method="json_schema",
-            )
+            if include_raw:
+                structured_model = self._get_model().with_structured_output(
+                    output_schema,
+                    method="json_schema",
+                    include_raw=True,
+                )
+            else:
+                structured_model = self._get_model().with_structured_output(
+                    output_schema,
+                    method="json_schema",
+                )
             response = await structured_model.ainvoke(messages)
-            return output_schema.model_validate(response)
+            if include_raw:
+                if not isinstance(response, dict):
+                    raise ProviderOutputError(
+                        "Gemini returned output that does not match the requested schema"
+                    )
+                if response.get("parsing_error") is not None:
+                    raise ProviderOutputError(
+                        "Gemini returned output that does not match the requested schema"
+                    )
+                raw_response = response.get("raw")
+                parsed_response = response.get("parsed")
+                input_tokens, output_tokens = self._token_usage(raw_response)
+            else:
+                parsed_response = response
+                input_tokens = None
+                output_tokens = None
+            validated_output = output_schema.model_validate(parsed_response)
+            return StructuredGenerationResult(
+                output=validated_output,
+                input_tokens=input_tokens,
+                output_tokens=output_tokens,
+            )
         except (TimeoutError, httpx.TimeoutException) as exc:
             raise ProviderTimeoutError("Gemini request timed out") from exc
         except (APIError, GoogleGenerativeAIError, httpx.RequestError) as exc:
@@ -72,6 +131,26 @@ class GeminiProvider:
             raise ProviderOutputError(
                 "Gemini returned output that does not match the requested schema"
             ) from exc
+
+    @staticmethod
+    def _token_usage(raw_response: object) -> tuple[int | None, int | None]:
+        usage = getattr(raw_response, "usage_metadata", None)
+        if not isinstance(usage, Mapping):
+            return None, None
+        input_tokens = usage.get("input_tokens")
+        output_tokens = usage.get("output_tokens")
+        return (
+            input_tokens
+            if isinstance(input_tokens, int)
+            and not isinstance(input_tokens, bool)
+            and input_tokens >= 0
+            else None,
+            output_tokens
+            if isinstance(output_tokens, int)
+            and not isinstance(output_tokens, bool)
+            and output_tokens >= 0
+            else None,
+        )
 
     @staticmethod
     def _format_messages(system_prompt: str, user_prompt: str) -> list[Any]:

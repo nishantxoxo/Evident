@@ -106,16 +106,17 @@ def test_duplicate_chunks_are_excluded_and_first_source_is_preserved() -> None:
     assert context.excluded[0].reason == "duplicate_chunk"
 
 
-def test_evidence_ids_map_to_source_metadata() -> None:
+def test_evidence_ids_map_to_passage_and_source_metadata() -> None:
     retrieved = result(3, "Relevant passage.")
     context = builder().build([retrieved])
 
     assert context.evidence[0].evidence_id == "E1"
-    assert context.evidence_by_id["E1"].chunk_id == retrieved.chunk_id
-    assert context.evidence_by_id["E1"].document_id == retrieved.document_id
-    assert context.evidence_by_id["E1"].filename == retrieved.filename
-    assert context.evidence_by_id["E1"].page_start == retrieved.page_start
-    assert context.evidence_by_id["E1"].page_end == retrieved.page_end
+    assert context.evidence_by_id["E1"].text == retrieved.content
+    assert context.evidence_by_id["E1"].source.chunk_id == retrieved.chunk_id
+    assert context.evidence_by_id["E1"].source.document_id == retrieved.document_id
+    assert context.evidence_by_id["E1"].source.filename == retrieved.filename
+    assert context.evidence_by_id["E1"].source.page_start == retrieved.page_start
+    assert context.evidence_by_id["E1"].source.page_end == retrieved.page_end
     block = parse_blocks(context.context_text)[0]
     assert block["source"]["chunk_id"] == str(retrieved.chunk_id)
     assert block["source"]["document_id"] == str(retrieved.document_id)

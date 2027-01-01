@@ -55,8 +55,8 @@ class AssembledEvidenceContext:
     token_budget: int
 
     @property
-    def evidence_by_id(self) -> dict[str, EvidenceSource]:
-        return {item.evidence_id: item.source for item in self.evidence}
+    def evidence_by_id(self) -> dict[str, ContextEvidence]:
+        return {item.evidence_id: item for item in self.evidence}
 
 
 class EvidenceContextBuilder:
