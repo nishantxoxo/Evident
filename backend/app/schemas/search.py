@@ -1,3 +1,4 @@
+from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel, Field, field_validator
@@ -7,6 +8,9 @@ class SemanticSearchRequest(BaseModel):
     query: str = Field(min_length=1, max_length=4000)
     top_k: int = Field(default=5, ge=1, le=50)
     document_ids: list[UUID] | None = None
+    retrieval_mode: Literal["vector", "keyword", "hybrid", "hybrid_reranked"] = "vector"
+    rrf_constant: int | None = Field(default=None, ge=1, le=1000)
+    rerank_top_n: int | None = Field(default=None, ge=1, le=100)
 
     @field_validator("query")
     @classmethod
@@ -27,9 +31,16 @@ class SemanticSearchResult(BaseModel):
     char_start: int
     char_end: int
     section_path: str | None
-    similarity_score: float
+    similarity_score: float | None
     model_name: str
     model_revision: str
+    keyword_score: float | None = None
+    semantic_rank: int | None = None
+    keyword_rank: int | None = None
+    rrf_score: float | None = None
+    reranker_score: float | None = None
+    final_rank: int | None = None
+    retrieval_mode: str
 
 
 class SemanticSearchResponse(BaseModel):
@@ -38,3 +49,4 @@ class SemanticSearchResponse(BaseModel):
     top_k: int
     model_name: str
     model_revision: str
+    reranker_status: Literal["success", "fallback", "disabled", "not_run"] | None = None

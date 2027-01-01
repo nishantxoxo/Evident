@@ -39,6 +39,17 @@ class Settings(BaseSettings):
     embedding_batch_size: int = 32
     embedding_normalize: bool = True
     embedding_preprocessing_version: str = "bge-query-instruction-v1"
+    fts_language: str = "english"
+    rrf_constant: int = Field(default=60, ge=1, le=1000)
+    semantic_candidate_count: int = Field(default=30, ge=1, le=200)
+    keyword_candidate_count: int = Field(default=30, ge=1, le=200)
+    fused_candidate_count: int = Field(default=30, ge=1, le=200)
+    rerank_candidate_count: int = Field(default=20, ge=1, le=100)
+    reranker_model_name: str = "BAAI/bge-reranker-base"
+    reranker_model_revision: str = "2cfc18c9415c912f9d8155881c133215df768a70"
+    reranker_device: str = "cpu"
+    reranker_batch_size: int = Field(default=16, ge=1, le=128)
+    reranker_enabled: bool = True
     cors_origins: str = "http://localhost:3000"
     gemini_api_key: str = ""
 

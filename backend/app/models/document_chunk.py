@@ -1,11 +1,15 @@
 import uuid
+from typing import TYPE_CHECKING
 
-from sqlalchemy import ForeignKey, Integer, String, Text, UniqueConstraint
-from sqlalchemy.dialects.postgresql import JSONB, UUID
+from sqlalchemy import Computed, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
 from app.models.base import TimestampMixin, UUIDMixin
+
+if TYPE_CHECKING:
+    from app.models.document import Document
 
 
 class DocumentChunk(UUIDMixin, TimestampMixin, Base):
@@ -32,6 +36,14 @@ class DocumentChunk(UUIDMixin, TimestampMixin, Base):
     bounding_boxes: Mapped[list[dict] | None] = mapped_column(JSONB, nullable=True)
     chunking_strategy: Mapped[str] = mapped_column(String(100))
     chunking_version: Mapped[str] = mapped_column(String(50))
+    search_vector: Mapped[str] = mapped_column(
+        TSVECTOR,
+        Computed(
+            "to_tsvector('english', coalesce(content, ''))",
+            persisted=True,
+        ),
+        nullable=False,
+    )
 
     document: Mapped["Document"] = relationship(back_populates="chunks")
 
