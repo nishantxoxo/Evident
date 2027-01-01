@@ -15,6 +15,7 @@ from app.models.document_chunk import DocumentChunk
 from app.models.user import User
 from app.models.workspace import Workspace
 from app.services.embeddings.service import EmbeddingService, get_embedding_identity
+from app.services.retrieval.reranker import RerankerError, RerankerService
 
 
 def run_database_operation(coroutine):
@@ -188,6 +189,78 @@ def test_search_filters_incompatible_embeddings_and_worker_is_idempotent(monkeyp
                 result["model_revision"] == identity.model_revision
                 for result in results
             )
+
+            def fail_reranking(_self, _query: str, _passages: list[str]) -> list[float]:
+                raise RerankerError("controlled cross-encoder inference failure")
+
+            monkeypatch.setattr(RerankerService, "score_pairs", fail_reranking)
+            fallback_response = client.post(
+                f"/api/v1/workspaces/{workspace_id}/search",
+                json={
+                    "query": "matching passage",
+                    "top_k": 10,
+                    "retrieval_mode": "hybrid_reranked",
+                },
+            )
+            assert fallback_response.status_code == 200, fallback_response.text
+            fallback_payload = fallback_response.json()
+            fallback_results = fallback_payload["results"]
+            assert fallback_payload["reranker_status"] == "fallback"
+            assert len(fallback_results) == 2
+            assert all(
+                result["reranker_score"] is None for result in fallback_results
+            )
+            expected_fallback = sorted(
+                fallback_results,
+                key=lambda result: (
+                    -(
+                        (
+                            1.0 / (60 + result["semantic_rank"])
+                            if result["semantic_rank"] is not None
+                            else 0.0
+                        )
+                        + (
+                            1.0 / (60 + result["keyword_rank"])
+                            if result["keyword_rank"] is not None
+                            else 0.0
+                        )
+                    ),
+                    result["semantic_rank"] or 10**9,
+                    result["keyword_rank"] or 10**9,
+                    result["chunk_id"],
+                ),
+            )
+            assert [result["chunk_id"] for result in fallback_results] == [
+                result["chunk_id"] for result in expected_fallback
+            ]
+
+            monkeypatch.setattr(
+                RerankerService,
+                "score_pairs",
+                lambda _self, _query, passages: [
+                    float(index) for index in range(len(passages))
+                ],
+            )
+            success_response = client.post(
+                f"/api/v1/workspaces/{workspace_id}/search",
+                json={
+                    "query": "matching passage",
+                    "top_k": 10,
+                    "retrieval_mode": "hybrid_reranked",
+                },
+            )
+            assert success_response.status_code == 200, success_response.text
+            success_payload = success_response.json()
+            assert success_payload["reranker_status"] == "success"
+            assert all(
+                isinstance(result["reranker_score"], (int, float))
+                for result in success_payload["results"]
+            )
+            assert [
+                result["chunk_id"] for result in success_payload["results"]
+            ] == [
+                result["chunk_id"] for result in reversed(fallback_results)
+            ]
 
             filtered = client.post(
                 f"/api/v1/workspaces/{workspace_id}/search",
