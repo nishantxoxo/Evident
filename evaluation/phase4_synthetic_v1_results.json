@@ -1,0 +1,2086 @@
+{
+  "dataset_id": "evident-phase4-synthetic-retrieval-v1",
+  "generated_at_utc": "2027-01-01T10:53:07.201606+00:00",
+  "query_count": 24,
+  "document_count": 3,
+  "chunk_count": 9,
+  "k": 5,
+  "evaluation_protocol": {
+    "k": 5,
+    "positive_relevance_threshold": 1,
+    "unlisted_chunk_relevance": 0,
+    "relevance_grades": {
+      "0": "irrelevant",
+      "1": "marginally relevant",
+      "2": "relevant",
+      "3": "highly relevant / direct evidence"
+    },
+    "ndcg_gain": "2^relevance_grade - 1",
+    "precision_denominator": 5,
+    "mrr_scope": "Full returned candidate ranking; MRR is not truncated at k.",
+    "aggregation": "Macro-average each metric across all queries.",
+    "annotation_method": "Manual passage-level judgments based on the complete persisted chunk text. Explicit hard negatives share query terminology but do not answer the information need."
+  },
+  "evaluation_corpus": {
+    "source": "Persisted DocumentChunk.content inspected in the existing synthetic evaluation workspace",
+    "documents": [
+      "01-system-architecture.pdf",
+      "02-api-authentication.pdf",
+      "03-database-performance.pdf"
+    ],
+    "excluded_documents": [
+      {
+        "filename": "phase2-verification.pdf",
+        "reason": "Not one of the three synthetic Phase 4 evaluation PDFs."
+      }
+    ],
+    "chunking_note": "Each passage is an exact persisted chunk snapshot, keyed by source filename and chunk_index. No retrieval output was used to generate labels.",
+    "chunk_ids": [
+      "architecture-0",
+      "architecture-1",
+      "architecture-2",
+      "authentication-0",
+      "authentication-1",
+      "authentication-2",
+      "database-0",
+      "database-1",
+      "database-2"
+    ]
+  },
+  "models": {
+    "embedding": {
+      "name": "BAAI/bge-small-en-v1.5",
+      "revision": "9b09f79fe618f3969e13e52f12c01de64145ebc0",
+      "dimensions": 384,
+      "preprocessing_version": "bge-query-instruction-v1",
+      "normalization_config": "l2"
+    },
+    "reranker": {
+      "name": "BAAI/bge-reranker-base",
+      "revision": "2cfc18c9415c912f9d8155881c133215df768a70",
+      "device": "cpu"
+    }
+  },
+  "retrieval_configuration": {
+    "embedding_device": "cpu",
+    "fts_language": "english",
+    "semantic_candidates": 30,
+    "keyword_candidates": 30,
+    "rrf_constant": 60,
+    "fused_candidates": 30,
+    "rerank_candidates": 20
+  },
+  "execution": {
+    "platform": "Windows-11-10.0.26300-SP0",
+    "database_retrieval": "PostgreSQL/pgvector and PostgreSQL full-text search",
+    "model_inference": "Configured local embedding and cross-encoder models",
+    "temporary_workspace": true,
+    "random_sampling": false,
+    "determinism_notes": "The dataset, query order, and model revisions are fixed. Isolated database rows use random UUIDs; exact score ties follow the existing ID-based retrieval tie-break."
+  },
+  "aggregate_metrics": {
+    "vector": {
+      "recall_at_5": 0.9097222222222222,
+      "precision_at_5": 0.4666666666666666,
+      "mrr": 1.0,
+      "ndcg_at_5": 0.9417403850718301
+    },
+    "keyword": {
+      "recall_at_5": 0.21875,
+      "precision_at_5": 0.10000000000000002,
+      "mrr": 0.5,
+      "ndcg_at_5": 0.42501438265791586
+    },
+    "hybrid": {
+      "recall_at_5": 0.9097222222222222,
+      "precision_at_5": 0.4666666666666666,
+      "mrr": 1.0,
+      "ndcg_at_5": 0.9614856518339682
+    },
+    "hybrid_reranked": {
+      "recall_at_5": 0.8854166666666666,
+      "precision_at_5": 0.4583333333333333,
+      "mrr": 0.9791666666666666,
+      "ndcg_at_5": 0.9406800380964283
+    }
+  },
+  "per_query": [
+    {
+      "query_id": "async-processing",
+      "category": "asynchronous-processing",
+      "query": "How does the system execute document tasks asynchronously?",
+      "grades": {
+        "architecture-0": 3,
+        "architecture-1": 2,
+        "architecture-2": 1
+      },
+      "hard_negative_ids": [
+        "authentication-0",
+        "database-2"
+      ],
+      "modes": {
+        "vector": {
+          "ranked_chunk_ids": [
+            "architecture-0",
+            "architecture-1",
+            "architecture-2",
+            "authentication-1",
+            "authentication-0",
+            "authentication-2",
+            "database-0",
+            "database-2",
+            "database-1"
+          ],
+          "metrics": {
+            "recall_at_5": 1.0,
+            "precision_at_5": 0.6,
+            "mrr": 1.0,
+            "ndcg_at_5": 1.0
+          }
+        },
+        "keyword": {
+          "ranked_chunk_ids": [
+            "architecture-0"
+          ],
+          "metrics": {
+            "recall_at_5": 0.3333333333333333,
+            "precision_at_5": 0.2,
+            "mrr": 1.0,
+            "ndcg_at_5": 0.7452525342261976
+          }
+        },
+        "hybrid": {
+          "ranked_chunk_ids": [
+            "architecture-0",
+            "architecture-1",
+            "architecture-2",
+            "authentication-1",
+            "authentication-0",
+            "authentication-2",
+            "database-0",
+            "database-2",
+            "database-1"
+          ],
+          "metrics": {
+            "recall_at_5": 1.0,
+            "precision_at_5": 0.6,
+            "mrr": 1.0,
+            "ndcg_at_5": 1.0
+          }
+        },
+        "hybrid_reranked": {
+          "ranked_chunk_ids": [
+            "architecture-0",
+            "authentication-2",
+            "architecture-1",
+            "architecture-2",
+            "database-0",
+            "database-1",
+            "database-2",
+            "authentication-1",
+            "authentication-0"
+          ],
+          "metrics": {
+            "recall_at_5": 1.0,
+            "precision_at_5": 0.6,
+            "mrr": 1.0,
+            "ndcg_at_5": 0.9508013338940989
+          }
+        }
+      }
+    },
+    {
+      "query_id": "celery-workers",
+      "category": "celery",
+      "query": "How do Celery workers consume and execute background tasks?",
+      "grades": {
+        "architecture-0": 2,
+        "architecture-1": 3,
+        "architecture-2": 1
+      },
+      "hard_negative_ids": [
+        "authentication-2",
+        "database-2"
+      ],
+      "modes": {
+        "vector": {
+          "ranked_chunk_ids": [
+            "architecture-1",
+            "architecture-0",
+            "architecture-2",
+            "authentication-2",
+            "authentication-1",
+            "authentication-0",
+            "database-2",
+            "database-0",
+            "database-1"
+          ],
+          "metrics": {
+            "recall_at_5": 1.0,
+            "precision_at_5": 0.6,
+            "mrr": 1.0,
+            "ndcg_at_5": 1.0
+          }
+        },
+        "keyword": {
+          "ranked_chunk_ids": [],
+          "metrics": {
+            "recall_at_5": 0.0,
+            "precision_at_5": 0.0,
+            "mrr": 0.0,
+            "ndcg_at_5": 0.0
+          }
+        },
+        "hybrid": {
+          "ranked_chunk_ids": [
+            "architecture-1",
+            "architecture-0",
+            "architecture-2",
+            "authentication-2",
+            "authentication-1",
+            "authentication-0",
+            "database-2",
+            "database-0",
+            "database-1"
+          ],
+          "metrics": {
+            "recall_at_5": 1.0,
+            "precision_at_5": 0.6,
+            "mrr": 1.0,
+            "ndcg_at_5": 1.0
+          }
+        },
+        "hybrid_reranked": {
+          "ranked_chunk_ids": [
+            "architecture-1",
+            "architecture-0",
+            "authentication-2",
+            "architecture-2",
+            "authentication-1",
+            "authentication-0",
+            "database-0",
+            "database-2",
+            "database-1"
+          ],
+          "metrics": {
+            "recall_at_5": 1.0,
+            "precision_at_5": 0.6,
+            "mrr": 1.0,
+            "ndcg_at_5": 0.9926195041747018
+          }
+        }
+      }
+    },
+    {
+      "query_id": "redis-cache",
+      "category": "redis-caching",
+      "query": "How is Redis used for task transport, caching, and coordination?",
+      "grades": {
+        "architecture-0": 2,
+        "architecture-1": 3,
+        "architecture-2": 1,
+        "database-2": 1
+      },
+      "hard_negative_ids": [
+        "authentication-2"
+      ],
+      "modes": {
+        "vector": {
+          "ranked_chunk_ids": [
+            "architecture-1",
+            "architecture-0",
+            "architecture-2",
+            "authentication-0",
+            "authentication-1",
+            "database-0",
+            "database-2",
+            "database-1",
+            "authentication-2"
+          ],
+          "metrics": {
+            "recall_at_5": 0.75,
+            "precision_at_5": 0.6,
+            "mrr": 1.0,
+            "ndcg_at_5": 0.9561583899187895
+          }
+        },
+        "keyword": {
+          "ranked_chunk_ids": [
+            "architecture-1"
+          ],
+          "metrics": {
+            "recall_at_5": 0.25,
+            "precision_at_5": 0.2,
+            "mrr": 1.0,
+            "ndcg_at_5": 0.7125794632086188
+          }
+        },
+        "hybrid": {
+          "ranked_chunk_ids": [
+            "architecture-1",
+            "architecture-0",
+            "architecture-2",
+            "authentication-0",
+            "authentication-1",
+            "database-0",
+            "database-2",
+            "database-1",
+            "authentication-2"
+          ],
+          "metrics": {
+            "recall_at_5": 0.75,
+            "precision_at_5": 0.6,
+            "mrr": 1.0,
+            "ndcg_at_5": 0.9561583899187895
+          }
+        },
+        "hybrid_reranked": {
+          "ranked_chunk_ids": [
+            "architecture-1",
+            "architecture-0",
+            "architecture-2",
+            "authentication-2",
+            "database-2",
+            "authentication-1",
+            "authentication-0",
+            "database-0",
+            "database-1"
+          ],
+          "metrics": {
+            "recall_at_5": 1.0,
+            "precision_at_5": 0.8,
+            "mrr": 1.0,
+            "ndcg_at_5": 0.9955388707359232
+          }
+        }
+      }
+    },
+    {
+      "query_id": "redis-lock-ownership",
+      "category": "redis-locks",
+      "query": "What should a worker do when its Redis lock expires?",
+      "grades": {
+        "architecture-1": 3,
+        "architecture-0": 1
+      },
+      "hard_negative_ids": [
+        "authentication-2",
+        "database-0"
+      ],
+      "modes": {
+        "vector": {
+          "ranked_chunk_ids": [
+            "architecture-1",
+            "authentication-2",
+            "authentication-0",
+            "authentication-1",
+            "architecture-0",
+            "architecture-2",
+            "database-2",
+            "database-0",
+            "database-1"
+          ],
+          "metrics": {
+            "recall_at_5": 1.0,
+            "precision_at_5": 0.4,
+            "mrr": 1.0,
+            "ndcg_at_5": 0.9680147827042069
+          }
+        },
+        "keyword": {
+          "ranked_chunk_ids": [
+            "architecture-1"
+          ],
+          "metrics": {
+            "recall_at_5": 0.5,
+            "precision_at_5": 0.2,
+            "mrr": 1.0,
+            "ndcg_at_5": 0.9173194127129571
+          }
+        },
+        "hybrid": {
+          "ranked_chunk_ids": [
+            "architecture-1",
+            "authentication-2",
+            "authentication-0",
+            "authentication-1",
+            "architecture-0",
+            "architecture-2",
+            "database-2",
+            "database-0",
+            "database-1"
+          ],
+          "metrics": {
+            "recall_at_5": 1.0,
+            "precision_at_5": 0.4,
+            "mrr": 1.0,
+            "ndcg_at_5": 0.9680147827042069
+          }
+        },
+        "hybrid_reranked": {
+          "ranked_chunk_ids": [
+            "architecture-1",
+            "architecture-0",
+            "architecture-2",
+            "authentication-0",
+            "authentication-2",
+            "authentication-1",
+            "database-0",
+            "database-2",
+            "database-1"
+          ],
+          "metrics": {
+            "recall_at_5": 1.0,
+            "precision_at_5": 0.4,
+            "mrr": 1.0,
+            "ndcg_at_5": 1.0
+          }
+        }
+      }
+    },
+    {
+      "query_id": "broker-recovery",
+      "category": "failure-recovery",
+      "query": "How is pending work recovered when Redis is unavailable during task submission?",
+      "grades": {
+        "architecture-1": 3,
+        "architecture-0": 2
+      },
+      "hard_negative_ids": [
+        "authentication-2",
+        "database-2"
+      ],
+      "modes": {
+        "vector": {
+          "ranked_chunk_ids": [
+            "architecture-1",
+            "architecture-0",
+            "authentication-0",
+            "authentication-1",
+            "architecture-2",
+            "authentication-2",
+            "database-2",
+            "database-0",
+            "database-1"
+          ],
+          "metrics": {
+            "recall_at_5": 1.0,
+            "precision_at_5": 0.4,
+            "mrr": 1.0,
+            "ndcg_at_5": 1.0
+          }
+        },
+        "keyword": {
+          "ranked_chunk_ids": [],
+          "metrics": {
+            "recall_at_5": 0.0,
+            "precision_at_5": 0.0,
+            "mrr": 0.0,
+            "ndcg_at_5": 0.0
+          }
+        },
+        "hybrid": {
+          "ranked_chunk_ids": [
+            "architecture-1",
+            "architecture-0",
+            "authentication-0",
+            "authentication-1",
+            "architecture-2",
+            "authentication-2",
+            "database-2",
+            "database-0",
+            "database-1"
+          ],
+          "metrics": {
+            "recall_at_5": 1.0,
+            "precision_at_5": 0.4,
+            "mrr": 1.0,
+            "ndcg_at_5": 1.0
+          }
+        },
+        "hybrid_reranked": {
+          "ranked_chunk_ids": [
+            "architecture-1",
+            "architecture-0",
+            "architecture-2",
+            "authentication-2",
+            "authentication-1",
+            "database-1",
+            "authentication-0",
+            "database-2",
+            "database-0"
+          ],
+          "metrics": {
+            "recall_at_5": 1.0,
+            "precision_at_5": 0.4,
+            "mrr": 1.0,
+            "ndcg_at_5": 1.0
+          }
+        }
+      }
+    },
+    {
+      "query_id": "pdf-ingestion",
+      "category": "document-ingestion",
+      "query": "What happens between accepting a PDF upload and completing document processing?",
+      "grades": {
+        "architecture-0": 3,
+        "architecture-1": 2,
+        "database-0": 1
+      },
+      "hard_negative_ids": [
+        "authentication-0",
+        "database-1"
+      ],
+      "modes": {
+        "vector": {
+          "ranked_chunk_ids": [
+            "architecture-0",
+            "authentication-0",
+            "architecture-1",
+            "authentication-1",
+            "database-2",
+            "database-0",
+            "authentication-2",
+            "architecture-2",
+            "database-1"
+          ],
+          "metrics": {
+            "recall_at_5": 0.6666666666666666,
+            "precision_at_5": 0.4,
+            "mrr": 1.0,
+            "ndcg_at_5": 0.9049495058460971
+          }
+        },
+        "keyword": {
+          "ranked_chunk_ids": [],
+          "metrics": {
+            "recall_at_5": 0.0,
+            "precision_at_5": 0.0,
+            "mrr": 0.0,
+            "ndcg_at_5": 0.0
+          }
+        },
+        "hybrid": {
+          "ranked_chunk_ids": [
+            "architecture-0",
+            "authentication-0",
+            "architecture-1",
+            "authentication-1",
+            "database-2",
+            "database-0",
+            "authentication-2",
+            "architecture-2",
+            "database-1"
+          ],
+          "metrics": {
+            "recall_at_5": 0.6666666666666666,
+            "precision_at_5": 0.4,
+            "mrr": 1.0,
+            "ndcg_at_5": 0.9049495058460971
+          }
+        },
+        "hybrid_reranked": {
+          "ranked_chunk_ids": [
+            "architecture-0",
+            "authentication-2",
+            "architecture-2",
+            "authentication-1",
+            "authentication-0",
+            "database-0",
+            "architecture-1",
+            "database-1",
+            "database-2"
+          ],
+          "metrics": {
+            "recall_at_5": 0.3333333333333333,
+            "precision_at_5": 0.2,
+            "mrr": 1.0,
+            "ndcg_at_5": 0.7452525342261976
+          }
+        }
+      }
+    },
+    {
+      "query_id": "jwt-validation",
+      "category": "jwt-authentication",
+      "query": "How does the API validate a signed JWT access token?",
+      "grades": {
+        "authentication-0": 3,
+        "authentication-1": 1,
+        "authentication-2": 1
+      },
+      "hard_negative_ids": [
+        "architecture-0",
+        "database-0"
+      ],
+      "modes": {
+        "vector": {
+          "ranked_chunk_ids": [
+            "authentication-0",
+            "authentication-1",
+            "authentication-2",
+            "architecture-0",
+            "architecture-2",
+            "architecture-1",
+            "database-2",
+            "database-0",
+            "database-1"
+          ],
+          "metrics": {
+            "recall_at_5": 1.0,
+            "precision_at_5": 0.6,
+            "mrr": 1.0,
+            "ndcg_at_5": 1.0
+          }
+        },
+        "keyword": {
+          "ranked_chunk_ids": [
+            "authentication-0"
+          ],
+          "metrics": {
+            "recall_at_5": 0.3333333333333333,
+            "precision_at_5": 0.2,
+            "mrr": 1.0,
+            "ndcg_at_5": 0.8609101556836468
+          }
+        },
+        "hybrid": {
+          "ranked_chunk_ids": [
+            "authentication-0",
+            "authentication-1",
+            "authentication-2",
+            "architecture-0",
+            "architecture-2",
+            "architecture-1",
+            "database-2",
+            "database-0",
+            "database-1"
+          ],
+          "metrics": {
+            "recall_at_5": 1.0,
+            "precision_at_5": 0.6,
+            "mrr": 1.0,
+            "ndcg_at_5": 1.0
+          }
+        },
+        "hybrid_reranked": {
+          "ranked_chunk_ids": [
+            "authentication-0",
+            "authentication-1",
+            "architecture-0",
+            "architecture-2",
+            "architecture-1",
+            "authentication-2",
+            "database-2",
+            "database-0",
+            "database-1"
+          ],
+          "metrics": {
+            "recall_at_5": 0.6666666666666666,
+            "precision_at_5": 0.4,
+            "mrr": 1.0,
+            "ndcg_at_5": 0.938506417451168
+          }
+        }
+      }
+    },
+    {
+      "query_id": "refresh-revocation",
+      "category": "jwt-authentication",
+      "query": "How are refresh tokens renewed, rotated, and revoked?",
+      "grades": {
+        "authentication-0": 3,
+        "authentication-1": 1,
+        "authentication-2": 1
+      },
+      "hard_negative_ids": [
+        "architecture-1",
+        "database-2"
+      ],
+      "modes": {
+        "vector": {
+          "ranked_chunk_ids": [
+            "authentication-0",
+            "architecture-1",
+            "authentication-2",
+            "authentication-1",
+            "architecture-0",
+            "database-2",
+            "database-0",
+            "architecture-2",
+            "database-1"
+          ],
+          "metrics": {
+            "recall_at_5": 1.0,
+            "precision_at_5": 0.6,
+            "mrr": 1.0,
+            "ndcg_at_5": 0.9753714271839448
+          }
+        },
+        "keyword": {
+          "ranked_chunk_ids": [
+            "authentication-0"
+          ],
+          "metrics": {
+            "recall_at_5": 0.3333333333333333,
+            "precision_at_5": 0.2,
+            "mrr": 1.0,
+            "ndcg_at_5": 0.8609101556836468
+          }
+        },
+        "hybrid": {
+          "ranked_chunk_ids": [
+            "authentication-0",
+            "architecture-1",
+            "authentication-2",
+            "authentication-1",
+            "architecture-0",
+            "database-2",
+            "database-0",
+            "architecture-2",
+            "database-1"
+          ],
+          "metrics": {
+            "recall_at_5": 1.0,
+            "precision_at_5": 0.6,
+            "mrr": 1.0,
+            "ndcg_at_5": 0.9753714271839448
+          }
+        },
+        "hybrid_reranked": {
+          "ranked_chunk_ids": [
+            "authentication-0",
+            "authentication-2",
+            "architecture-1",
+            "authentication-1",
+            "architecture-0",
+            "architecture-2",
+            "database-2",
+            "database-1",
+            "database-0"
+          ],
+          "metrics": {
+            "recall_at_5": 1.0,
+            "precision_at_5": 0.6,
+            "mrr": 1.0,
+            "ndcg_at_5": 0.991474106402634
+          }
+        }
+      }
+    },
+    {
+      "query_id": "workspace-roles",
+      "category": "workspace-authorization",
+      "query": "How should workspace membership and user roles control access?",
+      "grades": {
+        "authentication-1": 3,
+        "authentication-0": 2,
+        "authentication-2": 1
+      },
+      "hard_negative_ids": [
+        "architecture-0",
+        "database-0"
+      ],
+      "modes": {
+        "vector": {
+          "ranked_chunk_ids": [
+            "authentication-1",
+            "authentication-2",
+            "authentication-0",
+            "architecture-2",
+            "architecture-1",
+            "architecture-0",
+            "database-2",
+            "database-0",
+            "database-1"
+          ],
+          "metrics": {
+            "recall_at_5": 1.0,
+            "precision_at_5": 0.6,
+            "mrr": 1.0,
+            "ndcg_at_5": 0.9721212198129313
+          }
+        },
+        "keyword": {
+          "ranked_chunk_ids": [
+            "authentication-1"
+          ],
+          "metrics": {
+            "recall_at_5": 0.3333333333333333,
+            "precision_at_5": 0.2,
+            "mrr": 1.0,
+            "ndcg_at_5": 0.7452525342261976
+          }
+        },
+        "hybrid": {
+          "ranked_chunk_ids": [
+            "authentication-1",
+            "authentication-2",
+            "authentication-0",
+            "architecture-2",
+            "architecture-1",
+            "architecture-0",
+            "database-2",
+            "database-0",
+            "database-1"
+          ],
+          "metrics": {
+            "recall_at_5": 1.0,
+            "precision_at_5": 0.6,
+            "mrr": 1.0,
+            "ndcg_at_5": 0.9721212198129313
+          }
+        },
+        "hybrid_reranked": {
+          "ranked_chunk_ids": [
+            "authentication-1",
+            "database-0",
+            "architecture-0",
+            "architecture-1",
+            "authentication-0",
+            "authentication-2",
+            "database-2",
+            "architecture-2",
+            "database-1"
+          ],
+          "metrics": {
+            "recall_at_5": 0.6666666666666666,
+            "precision_at_5": 0.4,
+            "mrr": 1.0,
+            "ndcg_at_5": 0.8688109777822237
+          }
+        }
+      }
+    },
+    {
+      "query_id": "document-id-authorization",
+      "category": "workspace-authorization",
+      "query": "Why is a document ID alone insufficient to authorize access?",
+      "grades": {
+        "authentication-1": 3,
+        "authentication-0": 1,
+        "authentication-2": 1
+      },
+      "hard_negative_ids": [
+        "database-0",
+        "database-1"
+      ],
+      "modes": {
+        "vector": {
+          "ranked_chunk_ids": [
+            "authentication-1",
+            "authentication-0",
+            "authentication-2",
+            "architecture-0",
+            "architecture-2",
+            "architecture-1",
+            "database-0",
+            "database-1",
+            "database-2"
+          ],
+          "metrics": {
+            "recall_at_5": 1.0,
+            "precision_at_5": 0.6,
+            "mrr": 1.0,
+            "ndcg_at_5": 1.0
+          }
+        },
+        "keyword": {
+          "ranked_chunk_ids": [],
+          "metrics": {
+            "recall_at_5": 0.0,
+            "precision_at_5": 0.0,
+            "mrr": 0.0,
+            "ndcg_at_5": 0.0
+          }
+        },
+        "hybrid": {
+          "ranked_chunk_ids": [
+            "authentication-1",
+            "authentication-0",
+            "authentication-2",
+            "architecture-0",
+            "architecture-2",
+            "architecture-1",
+            "database-0",
+            "database-1",
+            "database-2"
+          ],
+          "metrics": {
+            "recall_at_5": 1.0,
+            "precision_at_5": 0.6,
+            "mrr": 1.0,
+            "ndcg_at_5": 1.0
+          }
+        },
+        "hybrid_reranked": {
+          "ranked_chunk_ids": [
+            "authentication-1",
+            "authentication-0",
+            "authentication-2",
+            "architecture-2",
+            "architecture-0",
+            "architecture-1",
+            "database-0",
+            "database-2",
+            "database-1"
+          ],
+          "metrics": {
+            "recall_at_5": 1.0,
+            "precision_at_5": 0.6,
+            "mrr": 1.0,
+            "ndcg_at_5": 1.0
+          }
+        }
+      }
+    },
+    {
+      "query_id": "workspace-search-isolation",
+      "category": "workspace-authorization",
+      "query": "When must workspace filters be applied to semantic and keyword search?",
+      "grades": {
+        "authentication-1": 3,
+        "authentication-2": 2,
+        "architecture-0": 1
+      },
+      "hard_negative_ids": [
+        "database-1"
+      ],
+      "modes": {
+        "vector": {
+          "ranked_chunk_ids": [
+            "authentication-1",
+            "authentication-0",
+            "database-1",
+            "authentication-2",
+            "database-0",
+            "architecture-1",
+            "architecture-0",
+            "database-2",
+            "architecture-2"
+          ],
+          "metrics": {
+            "recall_at_5": 0.6666666666666666,
+            "precision_at_5": 0.4,
+            "mrr": 1.0,
+            "ndcg_at_5": 0.882808018370203
+          }
+        },
+        "keyword": {
+          "ranked_chunk_ids": [
+            "authentication-1"
+          ],
+          "metrics": {
+            "recall_at_5": 0.3333333333333333,
+            "precision_at_5": 0.2,
+            "mrr": 1.0,
+            "ndcg_at_5": 0.7452525342261976
+          }
+        },
+        "hybrid": {
+          "ranked_chunk_ids": [
+            "authentication-1",
+            "authentication-0",
+            "database-1",
+            "authentication-2",
+            "database-0",
+            "architecture-1",
+            "architecture-0",
+            "database-2",
+            "architecture-2"
+          ],
+          "metrics": {
+            "recall_at_5": 0.6666666666666666,
+            "precision_at_5": 0.4,
+            "mrr": 1.0,
+            "ndcg_at_5": 0.882808018370203
+          }
+        },
+        "hybrid_reranked": {
+          "ranked_chunk_ids": [
+            "authentication-1",
+            "database-0",
+            "authentication-0",
+            "authentication-2",
+            "architecture-0",
+            "architecture-1",
+            "database-1",
+            "database-2",
+            "architecture-2"
+          ],
+          "metrics": {
+            "recall_at_5": 1.0,
+            "precision_at_5": 0.6,
+            "mrr": 1.0,
+            "ndcg_at_5": 0.9239941662222116
+          }
+        }
+      }
+    },
+    {
+      "query_id": "btree-indexes",
+      "category": "postgresql-indexes",
+      "query": "Which database lookups are appropriate for B-tree indexes?",
+      "grades": {
+        "database-0": 3,
+        "database-2": 1
+      },
+      "hard_negative_ids": [
+        "database-1",
+        "architecture-1"
+      ],
+      "modes": {
+        "vector": {
+          "ranked_chunk_ids": [
+            "database-0",
+            "database-1",
+            "database-2",
+            "architecture-0",
+            "architecture-1",
+            "authentication-1",
+            "authentication-0",
+            "authentication-2",
+            "architecture-2"
+          ],
+          "metrics": {
+            "recall_at_5": 1.0,
+            "precision_at_5": 0.4,
+            "mrr": 1.0,
+            "ndcg_at_5": 0.9828422279067397
+          }
+        },
+        "keyword": {
+          "ranked_chunk_ids": [],
+          "metrics": {
+            "recall_at_5": 0.0,
+            "precision_at_5": 0.0,
+            "mrr": 0.0,
+            "ndcg_at_5": 0.0
+          }
+        },
+        "hybrid": {
+          "ranked_chunk_ids": [
+            "database-0",
+            "database-1",
+            "database-2",
+            "architecture-0",
+            "architecture-1",
+            "authentication-1",
+            "authentication-0",
+            "authentication-2",
+            "architecture-2"
+          ],
+          "metrics": {
+            "recall_at_5": 1.0,
+            "precision_at_5": 0.4,
+            "mrr": 1.0,
+            "ndcg_at_5": 0.9828422279067397
+          }
+        },
+        "hybrid_reranked": {
+          "ranked_chunk_ids": [
+            "database-0",
+            "authentication-2",
+            "architecture-0",
+            "authentication-1",
+            "architecture-1",
+            "database-2",
+            "architecture-2",
+            "authentication-0",
+            "database-1"
+          ],
+          "metrics": {
+            "recall_at_5": 0.5,
+            "precision_at_5": 0.2,
+            "mrr": 1.0,
+            "ndcg_at_5": 0.9173194127129571
+          }
+        }
+      }
+    },
+    {
+      "query_id": "fts-gin-index",
+      "category": "postgresql-full-text",
+      "query": "How does PostgreSQL index chunk text for full-text search?",
+      "grades": {
+        "database-0": 3,
+        "database-1": 1,
+        "authentication-1": 1
+      },
+      "hard_negative_ids": [
+        "architecture-1"
+      ],
+      "modes": {
+        "vector": {
+          "ranked_chunk_ids": [
+            "database-0",
+            "architecture-0",
+            "database-1",
+            "database-2",
+            "architecture-1",
+            "authentication-1",
+            "architecture-2",
+            "authentication-0",
+            "authentication-2"
+          ],
+          "metrics": {
+            "recall_at_5": 0.6666666666666666,
+            "precision_at_5": 0.4,
+            "mrr": 1.0,
+            "ndcg_at_5": 0.9224037382324788
+          }
+        },
+        "keyword": {
+          "ranked_chunk_ids": [
+            "database-0"
+          ],
+          "metrics": {
+            "recall_at_5": 0.3333333333333333,
+            "precision_at_5": 0.2,
+            "mrr": 1.0,
+            "ndcg_at_5": 0.8609101556836468
+          }
+        },
+        "hybrid": {
+          "ranked_chunk_ids": [
+            "database-0",
+            "architecture-0",
+            "database-1",
+            "database-2",
+            "architecture-1",
+            "authentication-1",
+            "architecture-2",
+            "authentication-0",
+            "authentication-2"
+          ],
+          "metrics": {
+            "recall_at_5": 0.6666666666666666,
+            "precision_at_5": 0.4,
+            "mrr": 1.0,
+            "ndcg_at_5": 0.9224037382324788
+          }
+        },
+        "hybrid_reranked": {
+          "ranked_chunk_ids": [
+            "database-0",
+            "architecture-0",
+            "architecture-2",
+            "authentication-2",
+            "database-1",
+            "database-2",
+            "authentication-1",
+            "authentication-0",
+            "architecture-1"
+          ],
+          "metrics": {
+            "recall_at_5": 0.6666666666666666,
+            "precision_at_5": 0.4,
+            "mrr": 1.0,
+            "ndcg_at_5": 0.9084880857554961
+          }
+        }
+      }
+    },
+    {
+      "query_id": "ts-rank-not-bm25",
+      "category": "postgresql-full-text",
+      "query": "What does ts_rank_cd do, and is it BM25?",
+      "grades": {
+        "database-0": 3
+      },
+      "hard_negative_ids": [
+        "authentication-2",
+        "architecture-2",
+        "database-1"
+      ],
+      "modes": {
+        "vector": {
+          "ranked_chunk_ids": [
+            "database-0",
+            "database-1",
+            "database-2",
+            "architecture-0",
+            "architecture-1",
+            "authentication-1",
+            "architecture-2",
+            "authentication-2",
+            "authentication-0"
+          ],
+          "metrics": {
+            "recall_at_5": 1.0,
+            "precision_at_5": 0.2,
+            "mrr": 1.0,
+            "ndcg_at_5": 1.0
+          }
+        },
+        "keyword": {
+          "ranked_chunk_ids": [
+            "database-0"
+          ],
+          "metrics": {
+            "recall_at_5": 1.0,
+            "precision_at_5": 0.2,
+            "mrr": 1.0,
+            "ndcg_at_5": 1.0
+          }
+        },
+        "hybrid": {
+          "ranked_chunk_ids": [
+            "database-0",
+            "database-1",
+            "database-2",
+            "architecture-0",
+            "architecture-1",
+            "authentication-1",
+            "architecture-2",
+            "authentication-2",
+            "authentication-0"
+          ],
+          "metrics": {
+            "recall_at_5": 1.0,
+            "precision_at_5": 0.2,
+            "mrr": 1.0,
+            "ndcg_at_5": 1.0
+          }
+        },
+        "hybrid_reranked": {
+          "ranked_chunk_ids": [
+            "database-0",
+            "authentication-2",
+            "architecture-0",
+            "authentication-1",
+            "architecture-2",
+            "database-2",
+            "authentication-0",
+            "database-1",
+            "architecture-1"
+          ],
+          "metrics": {
+            "recall_at_5": 1.0,
+            "precision_at_5": 0.2,
+            "mrr": 1.0,
+            "ndcg_at_5": 1.0
+          }
+        }
+      }
+    },
+    {
+      "query_id": "hnsw-index",
+      "category": "hnsw-vector-search",
+      "query": "How does HNSW find nearby vectors without scanning every vector?",
+      "grades": {
+        "database-1": 3,
+        "database-0": 1,
+        "database-2": 1
+      },
+      "hard_negative_ids": [
+        "authentication-1"
+      ],
+      "modes": {
+        "vector": {
+          "ranked_chunk_ids": [
+            "database-1",
+            "architecture-1",
+            "database-0",
+            "architecture-2",
+            "authentication-1",
+            "database-2",
+            "authentication-2",
+            "authentication-0",
+            "architecture-0"
+          ],
+          "metrics": {
+            "recall_at_5": 0.6666666666666666,
+            "precision_at_5": 0.4,
+            "mrr": 1.0,
+            "ndcg_at_5": 0.9224037382324788
+          }
+        },
+        "keyword": {
+          "ranked_chunk_ids": [],
+          "metrics": {
+            "recall_at_5": 0.0,
+            "precision_at_5": 0.0,
+            "mrr": 0.0,
+            "ndcg_at_5": 0.0
+          }
+        },
+        "hybrid": {
+          "ranked_chunk_ids": [
+            "database-1",
+            "architecture-1",
+            "database-0",
+            "architecture-2",
+            "authentication-1",
+            "database-2",
+            "authentication-2",
+            "authentication-0",
+            "architecture-0"
+          ],
+          "metrics": {
+            "recall_at_5": 0.6666666666666666,
+            "precision_at_5": 0.4,
+            "mrr": 1.0,
+            "ndcg_at_5": 0.9224037382324788
+          }
+        },
+        "hybrid_reranked": {
+          "ranked_chunk_ids": [
+            "database-1",
+            "database-2",
+            "database-0",
+            "architecture-0",
+            "authentication-2",
+            "authentication-1",
+            "architecture-1",
+            "architecture-2",
+            "authentication-0"
+          ],
+          "metrics": {
+            "recall_at_5": 1.0,
+            "precision_at_5": 0.6,
+            "mrr": 1.0,
+            "ndcg_at_5": 1.0
+          }
+        }
+      }
+    },
+    {
+      "query_id": "hnsw-tradeoffs",
+      "category": "hnsw-vector-search",
+      "query": "What is the recall and latency tradeoff when tuning approximate vector search?",
+      "grades": {
+        "database-1": 3,
+        "database-2": 2,
+        "database-0": 1
+      },
+      "hard_negative_ids": [
+        "authentication-1"
+      ],
+      "modes": {
+        "vector": {
+          "ranked_chunk_ids": [
+            "database-2",
+            "database-1",
+            "database-0",
+            "architecture-1",
+            "architecture-0",
+            "authentication-0",
+            "authentication-1",
+            "architecture-2",
+            "authentication-2"
+          ],
+          "metrics": {
+            "recall_at_5": 1.0,
+            "precision_at_5": 0.6,
+            "mrr": 1.0,
+            "ndcg_at_5": 0.8428282648809379
+          }
+        },
+        "keyword": {
+          "ranked_chunk_ids": [],
+          "metrics": {
+            "recall_at_5": 0.0,
+            "precision_at_5": 0.0,
+            "mrr": 0.0,
+            "ndcg_at_5": 0.0
+          }
+        },
+        "hybrid": {
+          "ranked_chunk_ids": [
+            "database-2",
+            "database-1",
+            "database-0",
+            "architecture-1",
+            "architecture-0",
+            "authentication-0",
+            "authentication-1",
+            "architecture-2",
+            "authentication-2"
+          ],
+          "metrics": {
+            "recall_at_5": 1.0,
+            "precision_at_5": 0.6,
+            "mrr": 1.0,
+            "ndcg_at_5": 0.8428282648809379
+          }
+        },
+        "hybrid_reranked": {
+          "ranked_chunk_ids": [
+            "database-1",
+            "database-2",
+            "database-0",
+            "architecture-0",
+            "architecture-2",
+            "authentication-2",
+            "authentication-0",
+            "architecture-1",
+            "authentication-1"
+          ],
+          "metrics": {
+            "recall_at_5": 1.0,
+            "precision_at_5": 0.6,
+            "mrr": 1.0,
+            "ndcg_at_5": 1.0
+          }
+        }
+      }
+    },
+    {
+      "query_id": "hybrid-complementarity",
+      "category": "hybrid-retrieval",
+      "query": "When do keyword and semantic retrieval complement each other?",
+      "grades": {
+        "database-1": 3,
+        "database-0": 2,
+        "authentication-1": 1
+      },
+      "hard_negative_ids": [
+        "architecture-1"
+      ],
+      "modes": {
+        "vector": {
+          "ranked_chunk_ids": [
+            "database-1",
+            "database-0",
+            "database-2",
+            "authentication-0",
+            "architecture-0",
+            "authentication-1",
+            "architecture-1",
+            "architecture-2",
+            "authentication-2"
+          ],
+          "metrics": {
+            "recall_at_5": 0.6666666666666666,
+            "precision_at_5": 0.4,
+            "mrr": 1.0,
+            "ndcg_at_5": 0.9467676761267002
+          }
+        },
+        "keyword": {
+          "ranked_chunk_ids": [],
+          "metrics": {
+            "recall_at_5": 0.0,
+            "precision_at_5": 0.0,
+            "mrr": 0.0,
+            "ndcg_at_5": 0.0
+          }
+        },
+        "hybrid": {
+          "ranked_chunk_ids": [
+            "database-1",
+            "database-0",
+            "database-2",
+            "authentication-0",
+            "architecture-0",
+            "authentication-1",
+            "architecture-1",
+            "architecture-2",
+            "authentication-2"
+          ],
+          "metrics": {
+            "recall_at_5": 0.6666666666666666,
+            "precision_at_5": 0.4,
+            "mrr": 1.0,
+            "ndcg_at_5": 0.9467676761267002
+          }
+        },
+        "hybrid_reranked": {
+          "ranked_chunk_ids": [
+            "database-1",
+            "authentication-1",
+            "authentication-0",
+            "architecture-0",
+            "database-0",
+            "database-2",
+            "authentication-2",
+            "architecture-1",
+            "architecture-2"
+          ],
+          "metrics": {
+            "recall_at_5": 1.0,
+            "precision_at_5": 0.6,
+            "mrr": 1.0,
+            "ndcg_at_5": 0.9359826917490579
+          }
+        }
+      }
+    },
+    {
+      "query_id": "rrf-fusion",
+      "category": "reciprocal-rank-fusion",
+      "query": "How does reciprocal rank fusion combine two ranked result lists?",
+      "grades": {
+        "database-1": 3,
+        "database-0": 1
+      },
+      "hard_negative_ids": [
+        "authentication-2",
+        "architecture-2"
+      ],
+      "modes": {
+        "vector": {
+          "ranked_chunk_ids": [
+            "database-1",
+            "database-0",
+            "database-2",
+            "architecture-0",
+            "architecture-1",
+            "authentication-1",
+            "authentication-0",
+            "architecture-2",
+            "authentication-2"
+          ],
+          "metrics": {
+            "recall_at_5": 1.0,
+            "precision_at_5": 0.4,
+            "mrr": 1.0,
+            "ndcg_at_5": 1.0
+          }
+        },
+        "keyword": {
+          "ranked_chunk_ids": [
+            "database-1"
+          ],
+          "metrics": {
+            "recall_at_5": 0.5,
+            "precision_at_5": 0.2,
+            "mrr": 1.0,
+            "ndcg_at_5": 0.9173194127129571
+          }
+        },
+        "hybrid": {
+          "ranked_chunk_ids": [
+            "database-1",
+            "database-0",
+            "database-2",
+            "architecture-0",
+            "architecture-1",
+            "authentication-1",
+            "authentication-0",
+            "architecture-2",
+            "authentication-2"
+          ],
+          "metrics": {
+            "recall_at_5": 1.0,
+            "precision_at_5": 0.4,
+            "mrr": 1.0,
+            "ndcg_at_5": 1.0
+          }
+        },
+        "hybrid_reranked": {
+          "ranked_chunk_ids": [
+            "database-1",
+            "database-2",
+            "database-0",
+            "authentication-0",
+            "architecture-0",
+            "authentication-2",
+            "authentication-1",
+            "architecture-1",
+            "architecture-2"
+          ],
+          "metrics": {
+            "recall_at_5": 1.0,
+            "precision_at_5": 0.4,
+            "mrr": 1.0,
+            "ndcg_at_5": 0.9828422279067397
+          }
+        }
+      }
+    },
+    {
+      "query_id": "cross-encoder",
+      "category": "cross-encoder-reranking",
+      "query": "What does a cross-encoder do after initial candidate retrieval?",
+      "grades": {
+        "database-1": 3,
+        "database-2": 2
+      },
+      "hard_negative_ids": [
+        "architecture-1",
+        "authentication-2"
+      ],
+      "modes": {
+        "vector": {
+          "ranked_chunk_ids": [
+            "database-1",
+            "database-2",
+            "database-0",
+            "architecture-1",
+            "architecture-0",
+            "authentication-0",
+            "authentication-1",
+            "authentication-2",
+            "architecture-2"
+          ],
+          "metrics": {
+            "recall_at_5": 1.0,
+            "precision_at_5": 0.4,
+            "mrr": 1.0,
+            "ndcg_at_5": 1.0
+          }
+        },
+        "keyword": {
+          "ranked_chunk_ids": [],
+          "metrics": {
+            "recall_at_5": 0.0,
+            "precision_at_5": 0.0,
+            "mrr": 0.0,
+            "ndcg_at_5": 0.0
+          }
+        },
+        "hybrid": {
+          "ranked_chunk_ids": [
+            "database-1",
+            "database-2",
+            "database-0",
+            "architecture-1",
+            "architecture-0",
+            "authentication-0",
+            "authentication-1",
+            "authentication-2",
+            "architecture-2"
+          ],
+          "metrics": {
+            "recall_at_5": 1.0,
+            "precision_at_5": 0.4,
+            "mrr": 1.0,
+            "ndcg_at_5": 1.0
+          }
+        },
+        "hybrid_reranked": {
+          "ranked_chunk_ids": [
+            "database-1",
+            "architecture-0",
+            "database-0",
+            "authentication-1",
+            "database-2",
+            "authentication-0",
+            "authentication-2",
+            "architecture-2",
+            "architecture-1"
+          ],
+          "metrics": {
+            "recall_at_5": 1.0,
+            "precision_at_5": 0.4,
+            "mrr": 1.0,
+            "ndcg_at_5": 0.9176601606601069
+          }
+        }
+      }
+    },
+    {
+      "query_id": "background-jobs-and-caching",
+      "category": "multi-concept-hard-negative",
+      "query": "How does the platform handle background jobs and caching?",
+      "grades": {
+        "architecture-1": 3,
+        "architecture-0": 2,
+        "architecture-2": 1
+      },
+      "hard_negative_ids": [
+        "authentication-2",
+        "authentication-0"
+      ],
+      "modes": {
+        "vector": {
+          "ranked_chunk_ids": [
+            "architecture-0",
+            "architecture-1",
+            "architecture-2",
+            "authentication-1",
+            "authentication-2",
+            "authentication-0",
+            "database-2",
+            "database-0",
+            "database-1"
+          ],
+          "metrics": {
+            "recall_at_5": 1.0,
+            "precision_at_5": 0.6,
+            "mrr": 1.0,
+            "ndcg_at_5": 0.8428282648809379
+          }
+        },
+        "keyword": {
+          "ranked_chunk_ids": [],
+          "metrics": {
+            "recall_at_5": 0.0,
+            "precision_at_5": 0.0,
+            "mrr": 0.0,
+            "ndcg_at_5": 0.0
+          }
+        },
+        "hybrid": {
+          "ranked_chunk_ids": [
+            "architecture-0",
+            "architecture-1",
+            "architecture-2",
+            "authentication-1",
+            "authentication-2",
+            "authentication-0",
+            "database-2",
+            "database-0",
+            "database-1"
+          ],
+          "metrics": {
+            "recall_at_5": 1.0,
+            "precision_at_5": 0.6,
+            "mrr": 1.0,
+            "ndcg_at_5": 0.8428282648809379
+          }
+        },
+        "hybrid_reranked": {
+          "ranked_chunk_ids": [
+            "authentication-2",
+            "architecture-1",
+            "architecture-0",
+            "database-2",
+            "authentication-0",
+            "authentication-1",
+            "architecture-2",
+            "database-0",
+            "database-1"
+          ],
+          "metrics": {
+            "recall_at_5": 0.6666666666666666,
+            "precision_at_5": 0.4,
+            "mrr": 0.5,
+            "ndcg_at_5": 0.6298989693877386
+          }
+        }
+      }
+    },
+    {
+      "query_id": "auth-test-vs-indexing",
+      "category": "terminology-hard-negative",
+      "query": "Which passage explains PostgreSQL ts_rank_cd rather than the cross-workspace authentication test matrix?",
+      "grades": {
+        "database-0": 3
+      },
+      "hard_negative_ids": [
+        "authentication-2",
+        "authentication-1"
+      ],
+      "modes": {
+        "vector": {
+          "ranked_chunk_ids": [
+            "database-0",
+            "authentication-2",
+            "authentication-1",
+            "architecture-0",
+            "database-2",
+            "architecture-1",
+            "authentication-0",
+            "architecture-2",
+            "database-1"
+          ],
+          "metrics": {
+            "recall_at_5": 1.0,
+            "precision_at_5": 0.2,
+            "mrr": 1.0,
+            "ndcg_at_5": 1.0
+          }
+        },
+        "keyword": {
+          "ranked_chunk_ids": [],
+          "metrics": {
+            "recall_at_5": 0.0,
+            "precision_at_5": 0.0,
+            "mrr": 0.0,
+            "ndcg_at_5": 0.0
+          }
+        },
+        "hybrid": {
+          "ranked_chunk_ids": [
+            "database-0",
+            "authentication-2",
+            "authentication-1",
+            "architecture-0",
+            "database-2",
+            "architecture-1",
+            "authentication-0",
+            "architecture-2",
+            "database-1"
+          ],
+          "metrics": {
+            "recall_at_5": 1.0,
+            "precision_at_5": 0.2,
+            "mrr": 1.0,
+            "ndcg_at_5": 1.0
+          }
+        },
+        "hybrid_reranked": {
+          "ranked_chunk_ids": [
+            "database-0",
+            "authentication-2",
+            "architecture-0",
+            "authentication-1",
+            "architecture-2",
+            "architecture-1",
+            "authentication-0",
+            "database-1",
+            "database-2"
+          ],
+          "metrics": {
+            "recall_at_5": 1.0,
+            "precision_at_5": 0.2,
+            "mrr": 1.0,
+            "ndcg_at_5": 1.0
+          }
+        }
+      }
+    },
+    {
+      "query_id": "retrieval-latency",
+      "category": "evaluation-and-performance",
+      "query": "Which latency components should be measured to find retrieval bottlenecks?",
+      "grades": {
+        "database-2": 3,
+        "database-1": 2,
+        "database-0": 1,
+        "architecture-2": 1
+      },
+      "hard_negative_ids": [
+        "authentication-2"
+      ],
+      "modes": {
+        "vector": {
+          "ranked_chunk_ids": [
+            "database-2",
+            "database-1",
+            "database-0",
+            "architecture-0",
+            "architecture-1",
+            "authentication-0",
+            "architecture-2",
+            "authentication-1",
+            "authentication-2"
+          ],
+          "metrics": {
+            "recall_at_5": 0.75,
+            "precision_at_5": 0.6,
+            "mrr": 1.0,
+            "ndcg_at_5": 0.9561583899187895
+          }
+        },
+        "keyword": {
+          "ranked_chunk_ids": [],
+          "metrics": {
+            "recall_at_5": 0.0,
+            "precision_at_5": 0.0,
+            "mrr": 0.0,
+            "ndcg_at_5": 0.0
+          }
+        },
+        "hybrid": {
+          "ranked_chunk_ids": [
+            "database-2",
+            "database-1",
+            "database-0",
+            "architecture-0",
+            "architecture-1",
+            "authentication-0",
+            "architecture-2",
+            "authentication-1",
+            "authentication-2"
+          ],
+          "metrics": {
+            "recall_at_5": 0.75,
+            "precision_at_5": 0.6,
+            "mrr": 1.0,
+            "ndcg_at_5": 0.9561583899187895
+          }
+        },
+        "hybrid_reranked": {
+          "ranked_chunk_ids": [
+            "database-2",
+            "architecture-0",
+            "database-1",
+            "architecture-2",
+            "authentication-0",
+            "authentication-1",
+            "architecture-1",
+            "database-0",
+            "authentication-2"
+          ],
+          "metrics": {
+            "recall_at_5": 0.75,
+            "precision_at_5": 0.6,
+            "mrr": 1.0,
+            "ndcg_at_5": 0.9091166725488191
+          }
+        }
+      }
+    },
+    {
+      "query_id": "workspace-cache-keys",
+      "category": "redis-caching",
+      "query": "Why should cache keys include workspace and resource identity?",
+      "grades": {
+        "architecture-1": 3,
+        "authentication-1": 1
+      },
+      "hard_negative_ids": [
+        "authentication-0",
+        "database-0"
+      ],
+      "modes": {
+        "vector": {
+          "ranked_chunk_ids": [
+            "authentication-1",
+            "authentication-2",
+            "authentication-0",
+            "architecture-1",
+            "architecture-2",
+            "architecture-0",
+            "database-0",
+            "database-2",
+            "database-1"
+          ],
+          "metrics": {
+            "recall_at_5": 1.0,
+            "precision_at_5": 0.4,
+            "mrr": 1.0,
+            "ndcg_at_5": 0.5261135977086879
+          }
+        },
+        "keyword": {
+          "ranked_chunk_ids": [
+            "architecture-1"
+          ],
+          "metrics": {
+            "recall_at_5": 0.5,
+            "precision_at_5": 0.2,
+            "mrr": 1.0,
+            "ndcg_at_5": 0.9173194127129571
+          }
+        },
+        "hybrid": {
+          "ranked_chunk_ids": [
+            "architecture-1",
+            "authentication-1",
+            "authentication-2",
+            "authentication-0",
+            "architecture-2",
+            "architecture-0",
+            "database-0",
+            "database-2",
+            "database-1"
+          ],
+          "metrics": {
+            "recall_at_5": 1.0,
+            "precision_at_5": 0.4,
+            "mrr": 1.0,
+            "ndcg_at_5": 1.0
+          }
+        },
+        "hybrid_reranked": {
+          "ranked_chunk_ids": [
+            "architecture-1",
+            "authentication-1",
+            "authentication-2",
+            "authentication-0",
+            "database-0",
+            "architecture-0",
+            "database-2",
+            "architecture-2",
+            "database-1"
+          ],
+          "metrics": {
+            "recall_at_5": 1.0,
+            "precision_at_5": 0.4,
+            "mrr": 1.0,
+            "ndcg_at_5": 1.0
+          }
+        }
+      }
+    },
+    {
+      "query_id": "separate-embedding-records",
+      "category": "postgresql-vector-storage",
+      "query": "Why store model-specific embeddings separately from canonical chunk text?",
+      "grades": {
+        "database-0": 3,
+        "database-1": 1
+      },
+      "hard_negative_ids": [
+        "architecture-0",
+        "authentication-2"
+      ],
+      "modes": {
+        "vector": {
+          "ranked_chunk_ids": [
+            "database-0",
+            "database-1",
+            "database-2",
+            "architecture-0",
+            "architecture-1",
+            "authentication-0",
+            "authentication-1",
+            "architecture-2",
+            "authentication-2"
+          ],
+          "metrics": {
+            "recall_at_5": 1.0,
+            "precision_at_5": 0.4,
+            "mrr": 1.0,
+            "ndcg_at_5": 1.0
+          }
+        },
+        "keyword": {
+          "ranked_chunk_ids": [
+            "database-0"
+          ],
+          "metrics": {
+            "recall_at_5": 0.5,
+            "precision_at_5": 0.2,
+            "mrr": 1.0,
+            "ndcg_at_5": 0.9173194127129571
+          }
+        },
+        "hybrid": {
+          "ranked_chunk_ids": [
+            "database-0",
+            "database-1",
+            "database-2",
+            "architecture-0",
+            "architecture-1",
+            "authentication-0",
+            "authentication-1",
+            "architecture-2",
+            "authentication-2"
+          ],
+          "metrics": {
+            "recall_at_5": 1.0,
+            "precision_at_5": 0.4,
+            "mrr": 1.0,
+            "ndcg_at_5": 1.0
+          }
+        },
+        "hybrid_reranked": {
+          "ranked_chunk_ids": [
+            "database-0",
+            "architecture-0",
+            "architecture-1",
+            "database-2",
+            "database-1",
+            "authentication-2",
+            "architecture-2",
+            "authentication-0",
+            "authentication-1"
+          ],
+          "metrics": {
+            "recall_at_5": 1.0,
+            "precision_at_5": 0.4,
+            "mrr": 1.0,
+            "ndcg_at_5": 0.9680147827042069
+          }
+        }
+      }
+    }
+  ]
+}

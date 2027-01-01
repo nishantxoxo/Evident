@@ -19,6 +19,16 @@
       "id": "failed-recovery",
       "filename": "recovery.md",
       "content": "When embedding generation fails, the embedding row records an error and can be retried by the worker or discovered by the backfill command."
+    },
+    {
+      "id": "exact-identifier",
+      "filename": "incident-abc-123.md",
+      "content": "Incident ABC-123 occurred on 2027-01-01. The technical runbook uses Redis lock timeout 1800 seconds and PostgreSQL migration 20270101_0004."
+    },
+    {
+      "id": "technical-mix",
+      "filename": "hybrid-processing.md",
+      "content": "Celery workers combine Redis contention locks with PostgreSQL document chunk reservations. Identifier EVT-456 identifies the transient background processing retry."
     }
   ],
   "queries": [
@@ -37,6 +47,14 @@
     {
       "query": "What happens after an embedding task fails?",
       "relevant_chunk_ids": ["failed-recovery"]
+    },
+    {
+      "query": "Find incident ABC-123 on 2027-01-01",
+      "relevant_chunk_ids": ["exact-identifier"]
+    },
+    {
+      "query": "Which processing identifier uses Redis and PostgreSQL retries?",
+      "relevant_chunk_ids": ["technical-mix"]
     }
   ]
 }

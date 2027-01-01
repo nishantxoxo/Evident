@@ -1,0 +1,354 @@
+{
+  "dataset_id": "evident-phase4-synthetic-retrieval-v1",
+  "schema_version": 1,
+  "description": "Graded retrieval benchmark over the persisted chunks of three synthetic Evident evaluation PDFs.",
+  "corpus_snapshot": {
+    "source": "Persisted DocumentChunk.content inspected in the existing synthetic evaluation workspace",
+    "documents": [
+      "01-system-architecture.pdf",
+      "02-api-authentication.pdf",
+      "03-database-performance.pdf"
+    ],
+    "excluded_documents": [
+      {
+        "filename": "phase2-verification.pdf",
+        "reason": "Not one of the three synthetic Phase 4 evaluation PDFs."
+      }
+    ],
+    "chunking_note": "Each passage is an exact persisted chunk snapshot, keyed by source filename and chunk_index. No retrieval output was used to generate labels."
+  },
+  "evaluation_protocol": {
+    "k": 5,
+    "positive_relevance_threshold": 1,
+    "unlisted_chunk_relevance": 0,
+    "unlisted_chunk_category": "ordinary_irrelevant",
+    "hard_negative_category": "A grade-0 passage with query-term or concept overlap that does not answer the query.",
+    "relevance_grades": {
+      "0": "irrelevant",
+      "1": "marginally relevant",
+      "2": "relevant",
+      "3": "highly relevant / direct evidence"
+    },
+    "ndcg_gain": "2^relevance_grade - 1",
+    "precision_denominator": 5,
+    "mrr_full_scope": "Full returned candidate ranking; MRR is not truncated at k.",
+    "mrr_at_5_scope": "Only the first five returned candidates are considered.",
+    "aggregation": "Macro-average each metric across all queries.",
+    "annotation_method": "Manual passage-level judgments based on the complete persisted chunk text. Hard negatives require query-term or concept overlap and have a rationale; other unlisted grade-0 chunks are ordinary irrelevant."
+  },
+  "chunks": [
+    {
+      "id": "architecture-0",
+      "filename": "01-system-architecture.pdf",
+      "source_chunk_index": 0,
+      "token_count": 512,
+      "page_start": 1,
+      "page_end": 2,
+      "content": "Evident retrieval evaluation • Synthetic technical documentation\nPage 1\nSystem Architecture and Background Processing\nTechnical design note • Document ingestion platform\nPurpose: provide realistic, self-contained technical material for testing document ingestion, chunking, lexical retrieval,\nsemantic retrieval, hybrid fusion, and reranking.\n1. Architecture overview\nOverview\nThe platform uses a modular monolith for its primary application while delegating long-running work to independent\nbackground workers. The API layer handles authentication, request validation, workspace authorization, and job\nsubmission. PostgreSQL is the system of record, Redis supports transient coordination and task brokering, and an\nS3-compatible object store retains uploaded source files.\nRequest and work separation\nA document upload request should finish after the source file has been validated, stored, and registered. Text\nextraction, chunk creation, and embedding generation are asynchronous tasks. This separation keeps upload latency\npredictable and prevents a slow parser or model from holding an HTTP request open.\nComponent responsibilities\nThe FastAPI application exposes versioned endpoints. PostgreSQL stores workspaces, documents, chunks, and\nprocessing state. Redis transports task messages and can provide short-lived locks. Celery workers execute parsing\nand embedding jobs. MinIO-compatible storage holds the original PDF and related binary objects.\n2. Document ingestion lifecycle\nUpload acceptance\nThe API checks the file type, file size, workspace membership, and document-level constraints before accepting a\nPDF. A SHA-256 digest is calculated to identify identical file content. The original bytes are written to object storage,\nand document metadata is committed to PostgreSQL.\nAsynchronous processing\nAfter the database record is durable, the API enqueues an ingestion task. A worker retrieves the source object,\nextracts page text and layout information, and writes normalized page and chunk records. A later task can create\nvector embeddings for those chunks. The user polls a document status endpoint rather than waiting for every stage\nto finish in the original upload request.\nState transitions\nA typical document moves through uploaded, queued, processing, and completed states. Validation errors may\nproduce a rejected state. A worker exception can produce a retryable failure, followed by another attempt. Terminal\nfailure should preserve a safe diagnostic message and a timestamp so that an operator can investigate.\nArchitecture note: distinguish durable source-of-truth data from transient coordination state. This boundary is\nimportant for reliability, tenant safety, and recovery.\n\n\nEvident retrieval evaluation • Synthetic technical documentation\nPage 2\n3. Workers, queues, and reliability\nWorker-based job scheduling"
+    },
+    {
+      "id": "architecture-1",
+      "filename": "01-system-architecture.pdf",
+      "source_chunk_index": 1,
+      "token_count": 512,
+      "page_start": 2,
+      "page_end": 3,
+      "content": "so that an operator can investigate.\nArchitecture note: distinguish durable source-of-truth data from transient coordination state. This boundary is\nimportant for reliability, tenant safety, and recovery.\n\n\nEvident retrieval evaluation • Synthetic technical documentation\nPage 2\n3. Workers, queues, and reliability\nWorker-based job scheduling\nCelery workers consume messages from Redis and execute CPU- or I/O-intensive tasks outside the API process.\nSeparate queues can be used for parsing and embedding so that a burst of model inference does not starve\nlightweight extraction work. Worker concurrency should be selected with memory use and model footprint in mind.\nRetries and idempotency\nA task may be delivered more than once, so each stage must be safe to repeat. Database uniqueness constraints,\ndurable processing state, and reservation checks prevent duplicate chunks or embeddings. Retry policies should use\nbounded attempts and backoff. A task should not mark a document complete until all required writes have committed.\nRecovery after broker interruption\nIf Redis is unavailable when a task is submitted, the database should retain enough pending state for a backfill\nprocess to rediscover work. A scheduled or operator-triggered backfill can enqueue pending records later. This is an\nat-least-once recovery approach; it is not equivalent to a transactional outbox.\n4. Caching and coordination\nRedis usage\nRedis is appropriate for short-lived locks, task transport, and cache entries that can be rebuilt. It should not be the\nauthoritative store for document status or extracted content. Cache keys should include workspace and resource\nidentity to avoid cross-tenant collisions.\nLock ownership\nA worker should release a lock only when it still owns the lock token. A stale worker must not overwrite state after its\nlease expires and another worker has reclaimed the job. Lock time-to-live should be longer than the expected critical\nsection or renewed safely during long-running work.\nOperational boundaries\nA Redis restart may remove transient locks and queued messages depending on persistence configuration. The\napplication therefore relies on durable PostgreSQL state and reconciliation jobs to recover unfinished work.\nReview principle: correctness should be verified with repeatable integration tests and observable state transitions,\nnot inferred solely from a successful HTTP response.\n\n\nEvident retrieval evaluation • Synthetic technical documentation\nPage 3\n5. Observability and deployment\nSignals to monitor\nUseful operational measurements include queue depth, oldest pending task age, task duration, retry count,\nfailure rate, document processing duration, and embedding throughput. Logs should include correlation identifiers and"
+    },
+    {
+      "id": "architecture-2",
+      "filename": "01-system-architecture.pdf",
+      "source_chunk_index": 2,
+      "token_count": 188,
+      "page_start": 3,
+      "page_end": 3,
+      "content": ".\n\n\nEvident retrieval evaluation • Synthetic technical documentation\nPage 3\n5. Observability and deployment\nSignals to monitor\nUseful operational measurements include queue depth, oldest pending task age, task duration, retry count, failure\nrate, document processing duration, and embedding throughput. Logs should include correlation identifiers and\ndocument identifiers but must not expose access tokens, source document contents, or storage credentials.\nDeployment topology\nIn a small deployment, the API, worker, PostgreSQL, Redis, and object store can run as separate containers on one\nhost. Production deployments may move managed data services outside the application host. Health checks should\ndistinguish process liveness from dependency readiness.\nDesign trade-offs\nA modular monolith keeps domain logic and transactions simpler than an early microservice split. Independent\nworkers provide execution isolation without introducing distributed service-to-service APIs. The main trade-off is that\nworker scaling and queue management still require operational care."
+    },
+    {
+      "id": "authentication-0",
+      "filename": "02-api-authentication.pdf",
+      "source_chunk_index": 0,
+      "token_count": 512,
+      "page_start": 1,
+      "page_end": 2,
+      "content": "Evident retrieval evaluation • Synthetic technical documentation\nPage 1\nAPI Authentication and Workspace Authorization\nSecurity design note • Identity, tokens, and tenant boundaries\nPurpose: provide realistic, self-contained technical material for testing document ingestion, chunking, lexical retrieval,\nsemantic retrieval, hybrid fusion, and reranking.\n1. Identity and authentication model\nAuthentication versus authorization\nAuthentication establishes who is making a request. Authorization determines whether that identity may perform the\nrequested action on a particular resource. A valid login does not automatically grant access to every document or\nworkspace in the platform.\nToken-based sessions\nThe API uses signed JSON Web Tokens to represent authenticated sessions. A short-lived access token is sent with\nprotected API requests, commonly in the Authorization header using the Bearer scheme. The server validates the\nsignature and relevant claims before constructing the request identity.\nAccess and refresh tokens\nAn access token is intentionally short-lived to limit the impact of disclosure. A refresh token has a longer lifetime and\nis used only at a dedicated renewal endpoint to obtain a new access token. Refresh tokens should be stored more\ncarefully, rotated where supported, and revoked when a session is terminated.\n2. JWT validation and lifecycle\nClaims and verification\nA token may contain a subject identifier, issued-at time, expiration time, and token identifier. The API must verify the\nsignature using a configured key and restrict accepted algorithms. It must reject expired tokens, malformed claims,\nand tokens issued for an unexpected audience or issuer when those claims are configured.\nExpiration and renewal\nWhen an access token expires, the client should use its refresh flow rather than repeatedly retrying the protected\nendpoint with the expired credential. The refresh endpoint validates the refresh credential and checks whether its\nsession remains active. A successful renewal issues a new access token and may rotate the refresh token.\nLogout and revocation\nStateless access tokens cannot normally be recalled after issuance unless the system maintains revocation state or\nuses very short lifetimes. A practical design can revoke refresh sessions immediately and allow existing access\ntokens to expire. High-risk operations may additionally check session state.\nArchitecture note: distinguish durable source-of-truth data from transient coordination state. This boundary is\nimportant for reliability, tenant safety, and recovery.\n\n\nEvident retrieval evaluation • Synthetic technical documentation\nPage 2\n3. Workspace permissions and tenant isolation\nWorkspace membership\nEvery workspace-scoped operation must establish that the authenticated user is a member of the requested\nworkspace and has the required role. Roles might include owner, editor, and viewer."
+    },
+    {
+      "id": "authentication-1",
+      "filename": "02-api-authentication.pdf",
+      "source_chunk_index": 1,
+      "token_count": 512,
+      "page_start": 2,
+      "page_end": 3,
+      "content": ", and recovery.\n\n\nEvident retrieval evaluation • Synthetic technical documentation\nPage 2\n3. Workspace permissions and tenant isolation\nWorkspace membership\nEvery workspace-scoped operation must establish that the authenticated user is a member of the requested\nworkspace and has the required role. Roles might include owner, editor, and viewer. The exact permission matrix\nshould be centralized rather than reimplemented inconsistently in each route.\nResource-level authorization\nA document identifier supplied by a client is not proof of access. The server must query the document within the\nauthorized workspace scope or explicitly verify that its workspace identifier matches the request context. This\nprevents an insecure direct object reference in which a user guesses another tenant's document ID.\nTenant-safe search\nSemantic and keyword retrieval must both apply the same workspace boundary before returning candidates. Filtering\nonly after retrieval can leak metadata or allow another tenant's chunks to influence ranking. Document filters supplied\nby the client must be intersected with the authorized workspace scope.\n4. API request and error behavior\nProtected request flow\nA protected request first extracts the bearer credential, validates the token, loads the user identity, and checks\nworkspace membership. The route then validates request parameters and performs the operation using a\nworkspace-scoped database query. Authentication and authorization checks should occur before returning resource\ncontent.\nStatus codes\nA missing or invalid credential should produce an authentication error. A valid identity without permission should\nreceive an authorization error. A resource that does not exist within the caller's permitted scope can return not found,\nwhich avoids confirming the existence of another tenant's resource.\nInput validation\nRequest models should constrain pagination, top-k values, document identifier formats, and accepted retrieval\nmodes. File upload endpoints should enforce content type and size limits. Validation messages should be useful to\nclients without disclosing internal paths, SQL statements, secrets, or stack traces.\nReview principle: correctness should be verified with repeatable integration tests and observable state transitions,\nnot inferred solely from a successful HTTP response.\n\n\nEvident retrieval evaluation • Synthetic technical documentation\nPage 3\n5. Security operations and testing\nSecret management\nSigning keys, database passwords, and object-store credentials belong in environment-specific secret configuration,\nnot source control. Example environment files should contain placeholder values only. Production secrets should be"
+    },
+    {
+      "id": "authentication-2",
+      "filename": "02-api-authentication.pdf",
+      "source_chunk_index": 2,
+      "token_count": 134,
+      "page_start": 3,
+      "page_end": 3,
+      "content": "should contain placeholder values only. Production secrets should be\nrotated and access to them limited to the services that require them.\nAudit events\nSecurity-relevant events include login failures, refresh-token reuse, membership changes, document deletion, and\ndenied access attempts. Audit records should capture actor, action, target, timestamp, and outcome while avoiding\nstorage of raw tokens or unnecessary document content.\nAuthorization test matrix\nTests should cover unauthenticated access, expired access tokens, valid users without workspace membership,\nviewers attempting writes, and users requesting another workspace's document. Cross-workspace search tests\nshould verify that no foreign chunk, filename, or metadata appears in results."
+    },
+    {
+      "id": "database-0",
+      "filename": "03-database-performance.pdf",
+      "source_chunk_index": 0,
+      "token_count": 512,
+      "page_start": 1,
+      "page_end": 2,
+      "content": "Evident retrieval evaluation • Synthetic technical documentation\nPage 1\nDatabase Performance and Vector Search\nEngineering note • PostgreSQL indexing and retrieval optimization\nPurpose: provide realistic, self-contained technical material for testing document ingestion, chunking, lexical retrieval,\nsemantic retrieval, hybrid fusion, and reranking.\n1. Relational storage and query workload\nSystem of record\nPostgreSQL stores workspace membership, document metadata, processing state, extracted chunks, and\nembedding records. Relational constraints provide durable ownership relationships and uniqueness guarantees.\nObject storage retains the original PDF bytes, while the database stores references and searchable representations.\nRetrieval workload\nA retrieval request typically filters candidate chunks by workspace and optional document identifiers, compares query\nembeddings with stored vectors, and returns the highest-scoring candidates. Hybrid retrieval also runs a lexical query\nagainst chunk text. The database must balance tenant filtering, ranking, and predictable response time.\nSeparate embedding records\nKeeping embeddings in a dedicated table separates model-specific vector data from the canonical chunk record. This\nsupports explicit model identity, revision, dimensions, and preprocessing metadata. It also makes re-embedding and\nmodel migration easier to manage without rewriting extracted text.\n2. Indexing relational and text data\nB-tree indexes\nB-tree indexes are useful for equality and range filters such as workspace identifiers, document identifiers, status\nvalues, and creation timestamps. Composite indexes should reflect common query predicates and their selectivity.\nAn index that is never used adds write and storage overhead.\nPostgreSQL full-text search\nA generated tsvector column can normalize document text into searchable lexemes. A GIN index over that column\naccelerates matching with PostgreSQL tsquery operators. Ranking functions such as ts_rank_cd can order lexical\nmatches, but this is PostgreSQL full-text ranking rather than BM25.\nIndex maintenance\nIndexes consume disk space and increase the cost of inserts, updates, and deletes. Query plans should be inspected\nwith EXPLAIN and, where safe, EXPLAIN ANALYZE. Statistics need to remain current so the planner can estimate\nrow counts and choose appropriate access paths.\nArchitecture note: distinguish durable source-of-truth data from transient coordination state. This boundary is\nimportant for reliability, tenant safety, and recovery.\n\n\nEvident retrieval evaluation • Synthetic technical documentation\nPage 2\n3. Approximate nearest-neighbor search\nVector similarity\nAn embedding model maps text into a fixed-dimensional numeric vector. Semantic retrieval compares the query\nvector with chunk vectors using a distance or similarity operator. With L2-normalized vectors,"
+    },
+    {
+      "id": "database-1",
+      "filename": "03-database-performance.pdf",
+      "source_chunk_index": 1,
+      "token_count": 512,
+      "page_start": 2,
+      "page_end": 3,
+      "content": "recovery.\n\n\nEvident retrieval evaluation • Synthetic technical documentation\nPage 2\n3. Approximate nearest-neighbor search\nVector similarity\nAn embedding model maps text into a fixed-dimensional numeric vector. Semantic retrieval compares the query\nvector with chunk vectors using a distance or similarity operator. With L2-normalized vectors, cosine similarity and\ninner-product ranking have a useful mathematical relationship, provided the same normalization convention is used\nconsistently.\nHNSW index\nHierarchical Navigable Small World indexing is an approximate nearest-neighbor technique that builds a multi-layer\ngraph. Search navigates the graph to find vectors close to the query without exhaustively comparing every stored\nvector. HNSW can provide strong recall and low latency, at the cost of additional memory and index-build work.\nRecall and tuning\nApproximate search trades exactness for speed. Increasing search breadth can improve recall but increases query\ncost. Index parameters should be tuned against a representative evaluation set, not selected from a single query.\nSmall collections may perform adequately with an exact scan, so the index benefit depends on corpus size and\nfiltering patterns.\n4. Hybrid retrieval and ranking\nLexical and semantic complementarity\nKeyword retrieval is strong when a query contains exact product names, identifiers, error codes, or uncommon\ntechnical terms. Dense vector retrieval can find paraphrases and conceptually related passages even when wording\ndiffers. Combining the two can improve coverage when either method alone misses relevant evidence.\nReciprocal Rank Fusion\nReciprocal Rank Fusion combines ranked lists using a contribution of one divided by a constant plus each result's\nrank. A chunk appearing near the top of both lists receives contributions from both retrievers. RRF combines rank\npositions rather than requiring lexical and vector scores to share the same numeric scale.\nCross-encoder reranking\nA cross-encoder jointly processes the query and each candidate passage to estimate relevance. It is more\ncomputationally expensive than bi-encoder retrieval, so it is commonly applied to a limited candidate pool. Its output\nis a relevance logit or score, not automatically a calibrated probability. Reranking cannot recover a relevant chunk\nthat was never retrieved into the candidate pool.\nReview principle: correctness should be verified with repeatable integration tests and observable state transitions,\nnot inferred solely from a successful HTTP response.\n\n\nEvident retrieval evaluation • Synthetic technical documentation\nPage 3\n5. Performance measurement and operations\nLatency decomposition\nMeasure query embedding time, vector database time, keyword database time, fusion time, reranker inference time,\nand total API latency separately. This identifies whether the bottleneck is model inference, database execution,"
+    },
+    {
+      "id": "database-2",
+      "filename": "03-database-performance.pdf",
+      "source_chunk_index": 2,
+      "token_count": 235,
+      "page_start": 3,
+      "page_end": 3,
+      "content": "principle: correctness should be verified with repeatable integration tests and observable state transitions,\nnot inferred solely from a successful HTTP response.\n\n\nEvident retrieval evaluation • Synthetic technical documentation\nPage 3\n5. Performance measurement and operations\nLatency decomposition\nMeasure query embedding time, vector database time, keyword database time, fusion time, reranker inference time,\nand total API latency separately. This identifies whether the bottleneck is model inference, database execution,\nserialization, or network overhead. Report percentiles such as p50 and p95 rather than only a single average.\nEvaluation metrics\nRecall at k measures how many known relevant items appear in the first k results. Precision at k measures the\nproportion of returned top-k items judged relevant. Mean Reciprocal Rank rewards placing the first relevant result\nnear the top. Normalized Discounted Cumulative Gain accounts for graded relevance and position.\nOperational tuning\nBatching query and candidate inference can reduce model overhead. Candidate pool size should be large enough to\npreserve recall but small enough to control reranking cost. Monitor index size, query latency, cache hit rate, database\nconnections, and resource use under concurrent load."
+    }
+  ],
+  "queries": [
+    {
+      "id": "async-processing",
+      "category": "asynchronous-processing",
+      "query": "How does the system execute document tasks asynchronously?",
+      "grades": {"architecture-0": 3, "architecture-1": 2, "architecture-2": 1},
+      "hard_negative_ids": ["authentication-0"],
+      "hard_negative_rationales": {
+        "authentication-0": "Its overview mentions document ingestion and chunking, but it does not explain asynchronous task execution."
+      }
+    },
+    {
+      "id": "celery-workers",
+      "category": "celery",
+      "query": "How do Celery workers consume and execute background tasks?",
+      "grades": {"architecture-0": 2, "architecture-1": 3, "architecture-2": 1},
+      "hard_negative_ids": [],
+      "hard_negative_rationales": {}
+    },
+    {
+      "id": "redis-cache",
+      "category": "redis-caching",
+      "query": "How is Redis used for task transport, caching, and coordination?",
+      "grades": {"architecture-0": 2, "architecture-1": 3, "architecture-2": 1, "database-2": 1},
+      "hard_negative_ids": [],
+      "hard_negative_rationales": {}
+    },
+    {
+      "id": "redis-lock-ownership",
+      "category": "redis-locks",
+      "query": "What should a worker do when its Redis lock expires?",
+      "grades": {"architecture-1": 3, "architecture-0": 1},
+      "hard_negative_ids": ["database-0"],
+      "hard_negative_rationales": {
+        "database-0": "It mentions transient coordination and workspace data, but not Redis lock expiry or ownership."
+      }
+    },
+    {
+      "id": "broker-recovery",
+      "category": "failure-recovery",
+      "query": "How is pending work recovered when Redis is unavailable during task submission?",
+      "grades": {"architecture-1": 3, "architecture-0": 2},
+      "hard_negative_ids": ["architecture-2"],
+      "hard_negative_rationales": {
+        "architecture-2": "It lists queue age and retry monitoring signals, but not recovery after Redis broker failure."
+      }
+    },
+    {
+      "id": "pdf-ingestion",
+      "category": "document-ingestion",
+      "query": "What happens between accepting a PDF upload and completing document processing?",
+      "grades": {"architecture-0": 3, "architecture-1": 2, "database-0": 1},
+      "hard_negative_ids": ["authentication-0"],
+      "hard_negative_rationales": {
+        "authentication-0": "It repeats document-ingestion terminology in its overview, but covers authentication rather than the PDF processing lifecycle."
+      }
+    },
+    {
+      "id": "jwt-validation",
+      "category": "jwt-authentication",
+      "query": "How does the API validate a signed JWT access token?",
+      "grades": {"authentication-0": 3, "authentication-1": 1, "authentication-2": 1},
+      "hard_negative_ids": ["architecture-0"],
+      "hard_negative_rationales": {
+        "architecture-0": "It mentions API authentication generally, but gives no JWT signature, claim, or algorithm validation details."
+      }
+    },
+    {
+      "id": "refresh-revocation",
+      "category": "jwt-authentication",
+      "query": "How are refresh tokens renewed, rotated, and revoked?",
+      "grades": {"authentication-0": 3, "authentication-1": 1, "authentication-2": 1},
+      "hard_negative_ids": [],
+      "hard_negative_rationales": {}
+    },
+    {
+      "id": "workspace-roles",
+      "category": "workspace-authorization",
+      "query": "How should workspace membership and user roles control access?",
+      "grades": {"authentication-1": 3, "authentication-0": 2, "authentication-2": 1},
+      "hard_negative_ids": ["architecture-0", "database-0"],
+      "hard_negative_rationales": {
+        "architecture-0": "It mentions workspace authorization generally, but not membership roles or their permission matrix.",
+        "database-0": "It mentions stored workspace membership, but not how roles authorize operations."
+      }
+    },
+    {
+      "id": "document-id-authorization",
+      "category": "workspace-authorization",
+      "query": "Why is a document ID alone insufficient to authorize access?",
+      "grades": {"authentication-1": 3, "authentication-0": 1, "authentication-2": 1},
+      "hard_negative_ids": ["database-0"],
+      "hard_negative_rationales": {
+        "database-0": "It discusses document identifiers as database filters, not as proof of authorization."
+      }
+    },
+    {
+      "id": "workspace-search-isolation",
+      "category": "workspace-authorization",
+      "query": "When must workspace filters be applied to semantic and keyword search?",
+      "grades": {"authentication-1": 3, "authentication-2": 2, "architecture-0": 1},
+      "hard_negative_ids": ["database-1"],
+      "hard_negative_rationales": {
+        "database-1": "It discusses keyword and semantic retrieval, but not applying tenant authorization filters before retrieval."
+      }
+    },
+    {
+      "id": "btree-indexes",
+      "category": "postgresql-indexes",
+      "query": "Which database lookups are appropriate for B-tree indexes?",
+      "grades": {"database-0": 3, "database-2": 1},
+      "hard_negative_ids": ["database-1"],
+      "hard_negative_rationales": {
+        "database-1": "It describes an HNSW index, sharing index terminology, but not B-tree lookup use."
+      }
+    },
+    {
+      "id": "fts-gin-index",
+      "category": "postgresql-full-text",
+      "query": "How does PostgreSQL index chunk text for full-text search?",
+      "grades": {"database-0": 3, "database-1": 1, "authentication-1": 1},
+      "hard_negative_ids": [],
+      "hard_negative_rationales": {}
+    },
+    {
+      "id": "ts-rank-not-bm25",
+      "category": "postgresql-full-text",
+      "query": "What does ts_rank_cd do, and is it BM25?",
+      "grades": {"database-0": 3},
+      "hard_negative_ids": ["authentication-2", "database-1"],
+      "hard_negative_rationales": {
+        "authentication-2": "It contains the cross-workspace search test-matrix terminology, but does not explain PostgreSQL ranking.",
+        "database-1": "It discusses reciprocal-rank fusion and ranking, but not ts_rank_cd or BM25."
+      }
+    },
+    {
+      "id": "hnsw-index",
+      "category": "hnsw-vector-search",
+      "query": "How does HNSW find nearby vectors without scanning every vector?",
+      "grades": {"database-1": 3, "database-0": 1, "database-2": 1},
+      "hard_negative_ids": ["authentication-1"],
+      "hard_negative_rationales": {
+        "authentication-1": "It mentions semantic search, but not HNSW's graph traversal or approximate nearest-neighbor indexing."
+      }
+    },
+    {
+      "id": "hnsw-tradeoffs",
+      "category": "hnsw-vector-search",
+      "query": "What is the recall and latency tradeoff when tuning approximate vector search?",
+      "grades": {"database-1": 3, "database-2": 2, "database-0": 1},
+      "hard_negative_ids": ["authentication-1"],
+      "hard_negative_rationales": {
+        "authentication-1": "It mentions semantic retrieval, but does not discuss HNSW recall, search breadth, or latency tradeoffs."
+      }
+    },
+    {
+      "id": "hybrid-complementarity",
+      "category": "hybrid-retrieval",
+      "query": "When do keyword and semantic retrieval complement each other?",
+      "grades": {"database-1": 3, "database-0": 2, "authentication-1": 1},
+      "hard_negative_ids": [],
+      "hard_negative_rationales": {}
+    },
+    {
+      "id": "rrf-fusion",
+      "category": "reciprocal-rank-fusion",
+      "query": "How does reciprocal rank fusion combine two ranked result lists?",
+      "grades": {"database-1": 3, "database-0": 1},
+      "hard_negative_ids": [],
+      "hard_negative_rationales": {}
+    },
+    {
+      "id": "cross-encoder",
+      "category": "cross-encoder-reranking",
+      "query": "What does a cross-encoder do after initial candidate retrieval?",
+      "grades": {"database-1": 3, "database-2": 2},
+      "hard_negative_ids": ["architecture-1"],
+      "hard_negative_rationales": {
+        "architecture-1": "It mentions model inference in worker queues, but not cross-encoder relevance scoring or reranking."
+      }
+    },
+    {
+      "id": "background-jobs-and-caching",
+      "category": "multi-concept-hard-negative",
+      "query": "How does the platform handle background jobs and caching?",
+      "grades": {"architecture-1": 3, "architecture-0": 2, "architecture-2": 1},
+      "hard_negative_ids": ["database-2"],
+      "hard_negative_rationales": {
+        "database-2": "It mentions cache-hit rate and model inference as metrics, but not how background jobs or caching are implemented."
+      }
+    },
+    {
+      "id": "auth-test-vs-indexing",
+      "category": "terminology-hard-negative",
+      "query": "Which passage explains PostgreSQL ts_rank_cd rather than the cross-workspace authentication test matrix?",
+      "grades": {"database-0": 3},
+      "hard_negative_ids": ["authentication-2", "authentication-1"],
+      "hard_negative_rationales": {
+        "authentication-2": "It contains the cross-workspace authentication test matrix, but does not explain PostgreSQL ts_rank_cd.",
+        "authentication-1": "It discusses workspace-scoped search authorization, but not full-text ranking."
+      }
+    },
+    {
+      "id": "retrieval-latency",
+      "category": "evaluation-and-performance",
+      "query": "Which latency components should be measured to find retrieval bottlenecks?",
+      "grades": {"database-2": 3, "database-1": 2, "database-0": 1, "architecture-2": 1},
+      "hard_negative_ids": [],
+      "hard_negative_rationales": {}
+    },
+    {
+      "id": "workspace-cache-keys",
+      "category": "redis-caching",
+      "query": "Why should cache keys include workspace and resource identity?",
+      "grades": {"architecture-1": 3, "authentication-1": 1},
+      "hard_negative_ids": ["authentication-0", "database-0"],
+      "hard_negative_rationales": {
+        "authentication-0": "It discusses workspace/resource authorization and identity, but not cache-key construction.",
+        "database-0": "It mentions workspace and document identifiers, but not cache keys or cache scope."
+      }
+    },
+    {
+      "id": "separate-embedding-records",
+      "category": "postgresql-vector-storage",
+      "query": "Why store model-specific embeddings separately from canonical chunk text?",
+      "grades": {"database-0": 3, "database-1": 1},
+      "hard_negative_ids": ["architecture-0"],
+      "hard_negative_rationales": {
+        "architecture-0": "It mentions embedding generation alongside chunks, but not storing model-specific embeddings separately."
+      }
+    }
+  ]
+}

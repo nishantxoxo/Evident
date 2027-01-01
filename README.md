@@ -121,6 +121,18 @@ $env:PYTHONPATH = "."
 .\.venv\Scripts\python.exe ..\evaluation\run.py
 ```
 
+Phase 4 supports `vector`, `keyword`, `hybrid`, and `hybrid_reranked` retrieval:
+
+```powershell
+Invoke-RestMethod `
+  -Uri "http://localhost:8000/api/v1/workspaces/<workspace-id>/search" `
+  -Method Post `
+  -ContentType "application/json" `
+  -Body '{"query":"ABC-123 2027-01-01","top_k":5,"retrieval_mode":"hybrid_reranked"}'
+```
+
+The hybrid benchmark is documented in [hybrid-retrieval.md](docs/hybrid-retrieval.md).
+
 Start the Celery worker:
 
 ```powershell
