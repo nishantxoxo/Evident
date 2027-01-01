@@ -1,15 +1,18 @@
-from typing import Any
+from typing import Any, NoReturn
 
 import httpx
 from google.genai.errors import APIError
+from langchain_core.exceptions import OutputParserException
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_google_genai import ChatGoogleGenerativeAI
 from langchain_google_genai.chat_models import GoogleGenerativeAIError
+from pydantic import BaseModel, ValidationError
 
 from app.core.config import Settings
 from app.services.generation.provider import (
     ProviderConfigurationError,
     ProviderError,
+    ProviderOutputError,
     ProviderRateLimitError,
     ProviderTimeoutError,
 )
@@ -37,6 +40,41 @@ class GeminiProvider:
         return self._model
 
     async def generate(self, system_prompt: str, user_prompt: str) -> str:
+        messages = self._format_messages(system_prompt, user_prompt)
+        try:
+            response = await self._get_model().ainvoke(messages)
+        except (TimeoutError, httpx.TimeoutException) as exc:
+            raise ProviderTimeoutError("Gemini request timed out") from exc
+        except (APIError, GoogleGenerativeAIError, httpx.RequestError) as exc:
+            self._raise_provider_error(exc)
+
+        return self._response_text(response)
+
+    async def generate_structured(
+        self,
+        system_prompt: str,
+        user_prompt: str,
+        output_schema: type[BaseModel],
+    ) -> BaseModel:
+        messages = self._format_messages(system_prompt, user_prompt)
+        try:
+            structured_model = self._get_model().with_structured_output(
+                output_schema,
+                method="json_schema",
+            )
+            response = await structured_model.ainvoke(messages)
+            return output_schema.model_validate(response)
+        except (TimeoutError, httpx.TimeoutException) as exc:
+            raise ProviderTimeoutError("Gemini request timed out") from exc
+        except (APIError, GoogleGenerativeAIError, httpx.RequestError) as exc:
+            self._raise_provider_error(exc)
+        except (OutputParserException, ValidationError, TypeError, ValueError) as exc:
+            raise ProviderOutputError(
+                "Gemini returned output that does not match the requested schema"
+            ) from exc
+
+    @staticmethod
+    def _format_messages(system_prompt: str, user_prompt: str) -> list[Any]:
         prompt = ChatPromptTemplate.from_messages(
             [
                 ("system", "{system_prompt}"),
@@ -47,22 +85,18 @@ class GeminiProvider:
             system_prompt=system_prompt,
             user_prompt=user_prompt,
         )
+        return messages
 
-        try:
-            response = await self._get_model().ainvoke(messages)
-        except (TimeoutError, httpx.TimeoutException) as exc:
+    @classmethod
+    def _raise_provider_error(cls, exc: Exception) -> NoReturn:
+        api_error = cls._find_api_error(exc)
+        if api_error is not None and api_error.code == 429:
+            raise ProviderRateLimitError(
+                "Gemini rate or quota limit was exceeded"
+            ) from exc
+        if api_error is not None and api_error.code in (408, 504):
             raise ProviderTimeoutError("Gemini request timed out") from exc
-        except (APIError, GoogleGenerativeAIError, httpx.RequestError) as exc:
-            api_error = self._find_api_error(exc)
-            if api_error is not None and api_error.code == 429:
-                raise ProviderRateLimitError(
-                    "Gemini rate or quota limit was exceeded"
-                ) from exc
-            if api_error is not None and api_error.code in (408, 504):
-                raise ProviderTimeoutError("Gemini request timed out") from exc
-            raise ProviderError("Gemini provider request failed") from exc
-
-        return self._response_text(response)
+        raise ProviderError("Gemini provider request failed") from exc
 
     @staticmethod
     def _find_api_error(exc: BaseException) -> APIError | None:

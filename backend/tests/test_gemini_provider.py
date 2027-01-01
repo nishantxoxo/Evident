@@ -8,13 +8,17 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_google_genai.chat_models import ChatGoogleGenerativeAIError
 
 from app.core.config import Settings
+from app.schemas.answers import GeneratedAnswer, GeneratedCitation
 from app.services.generation import gemini_provider
 from app.services.generation.gemini_provider import GeminiProvider
 from app.services.generation.provider import (
+    GenerationProvider,
     ProviderConfigurationError,
     ProviderError,
+    ProviderOutputError,
     ProviderRateLimitError,
     ProviderTimeoutError,
+    StructuredGenerationProvider,
 )
 
 
@@ -32,6 +36,7 @@ class FakeModel:
         self.response = response or SimpleNamespace(content="generated text")
         self.error = error
         self.ainvoke = AsyncMock(side_effect=self._ainvoke)
+        self.with_structured_output = Mock(return_value=self)
         self.received_messages = None
 
     async def _ainvoke(self, messages: list[object]) -> object:
@@ -214,3 +219,164 @@ async def test_server_timeout_status_is_translated(monkeypatch) -> None:
 
     with pytest.raises(ProviderTimeoutError):
         await GeminiProvider(settings()).generate("system", "question")
+
+
+@pytest.mark.asyncio
+async def test_structured_generation_uses_json_schema_and_returns_model(
+    monkeypatch,
+) -> None:
+    expected = GeneratedAnswer(
+        answer="The evidence supports this.",
+        insufficient_evidence=False,
+        citations=[
+            GeneratedCitation(
+                evidence_id="evidence-1",
+                supporting_text="Supported statement.",
+            )
+        ],
+    )
+    model = FakeModel(response=expected)
+    monkeypatch.setattr(
+        gemini_provider,
+        "ChatGoogleGenerativeAI",
+        Mock(return_value=model),
+    )
+    provider = GeminiProvider(settings())
+
+    answer = await provider.generate_structured(
+        "System rules",
+        "Question and evidence",
+        GeneratedAnswer,
+    )
+
+    assert answer == expected
+    assert isinstance(answer, GeneratedAnswer)
+    model.with_structured_output.assert_called_once_with(
+        GeneratedAnswer,
+        method="json_schema",
+    )
+    model.ainvoke.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_structured_generation_validates_missing_fields(monkeypatch) -> None:
+    model = FakeModel(
+        response={
+            "answer": "Incomplete response",
+            "insufficient_evidence": False,
+        }
+    )
+    monkeypatch.setattr(
+        gemini_provider,
+        "ChatGoogleGenerativeAI",
+        Mock(return_value=model),
+    )
+
+    with pytest.raises(ProviderOutputError, match="requested schema"):
+        await GeminiProvider(settings()).generate_structured(
+            "system",
+            "question",
+            GeneratedAnswer,
+        )
+
+
+@pytest.mark.asyncio
+async def test_structured_generation_validates_field_types(monkeypatch) -> None:
+    model = FakeModel(
+        response={
+            "answer": "A response",
+            "insufficient_evidence": "not-a-boolean",
+            "citations": [],
+        }
+    )
+    monkeypatch.setattr(
+        gemini_provider,
+        "ChatGoogleGenerativeAI",
+        Mock(return_value=model),
+    )
+
+    with pytest.raises(ProviderOutputError):
+        await GeminiProvider(settings()).generate_structured(
+            "system",
+            "question",
+            GeneratedAnswer,
+        )
+
+
+@pytest.mark.asyncio
+async def test_malformed_structured_output_is_translated(monkeypatch) -> None:
+    model = FakeModel(response="not a structured answer")
+    monkeypatch.setattr(
+        gemini_provider,
+        "ChatGoogleGenerativeAI",
+        Mock(return_value=model),
+    )
+
+    with pytest.raises(ProviderOutputError):
+        await GeminiProvider(settings()).generate_structured(
+            "system",
+            "question",
+            GeneratedAnswer,
+        )
+
+
+@pytest.mark.asyncio
+async def test_structured_response_allows_empty_citations(monkeypatch) -> None:
+    expected = GeneratedAnswer(
+        answer="The evidence does not establish an answer.",
+        insufficient_evidence=True,
+        citations=[],
+    )
+    model = FakeModel(response=expected)
+    monkeypatch.setattr(
+        gemini_provider,
+        "ChatGoogleGenerativeAI",
+        Mock(return_value=model),
+    )
+
+    answer = await GeminiProvider(settings()).generate_structured(
+        "system",
+        "question",
+        GeneratedAnswer,
+    )
+
+    assert answer == expected
+    assert answer.citations == []
+    assert answer.insufficient_evidence is True
+
+
+@pytest.mark.asyncio
+async def test_structured_generation_translates_provider_failures(monkeypatch) -> None:
+    model = FakeModel(error=ChatGoogleGenerativeAIError("provider internals"))
+    monkeypatch.setattr(
+        gemini_provider,
+        "ChatGoogleGenerativeAI",
+        Mock(return_value=model),
+    )
+
+    with pytest.raises(ProviderError, match="request failed"):
+        await GeminiProvider(settings()).generate_structured(
+            "system",
+            "question",
+            GeneratedAnswer,
+        )
+
+
+@pytest.mark.asyncio
+async def test_gemini_provider_preserves_provider_protocol_compatibility(
+    monkeypatch,
+) -> None:
+    model = FakeModel(response=SimpleNamespace(content="plain text"))
+    monkeypatch.setattr(
+        gemini_provider,
+        "ChatGoogleGenerativeAI",
+        Mock(return_value=model),
+    )
+    provider = GeminiProvider(settings())
+
+    assert callable(provider.generate)
+    assert callable(provider.generate_structured)
+    legacy_contract: GenerationProvider = provider
+    structured_contract: StructuredGenerationProvider = provider
+    assert await legacy_contract.generate("system", "question") == "plain text"
+    assert callable(structured_contract.generate_structured)
