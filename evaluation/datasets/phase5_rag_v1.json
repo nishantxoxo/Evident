@@ -1,0 +1,291 @@
+{
+  "dataset_id": "evident-phase5-rag-v1",
+  "dataset_version": 1,
+  "base_corpus": "phase4_synthetic_retrieval_v1.json",
+  "annotation_method": "A single author reviewed the complete synthetic chunk text and manually recorded answerability, relevant chunk IDs, reference answers, and grading rationale. These are first-pass labels, not independently adjudicated.",
+  "default_retrieval_mode": "hybrid_reranked",
+  "top_k": 5,
+  "additional_evidence_chunks": [
+    {
+      "id": "token-policy-conflict-15m",
+      "filename": "evaluation-only-contradiction.txt",
+      "source_chunk_index": 0,
+      "page_start": 1,
+      "page_end": 1,
+      "content": "Evaluation-only scenario A: the simulated service sets its access-token lifetime to 15 minutes.",
+      "token_count": 16
+    },
+    {
+      "id": "token-policy-conflict-60m",
+      "filename": "evaluation-only-contradiction.txt",
+      "source_chunk_index": 1,
+      "page_start": 2,
+      "page_end": 2,
+      "content": "Evaluation-only scenario B: the simulated service sets its access-token lifetime to 60 minutes.",
+      "token_count": 16
+    }
+  ],
+  "cases": [
+    {
+      "id": "ingestion-lifecycle",
+      "category": "multi_passage_answerable",
+      "question": "What happens between accepting a PDF upload and completing its processing?",
+      "expected_relevant_chunk_ids": ["architecture-0", "architecture-1"],
+      "expected_abstention": false,
+      "reference_answer": "The API validates, stores, and registers the upload, then enqueues processing. A worker extracts page text and layout and writes chunks; embedding generation can follow as a later task. The user polls document status instead of waiting for all processing in the upload request.",
+      "grading_points": [
+        "Upload validation, storage, and registration precede enqueueing.",
+        "Workers extract document content and create chunks asynchronously.",
+        "Embedding generation may be a later task and the user polls status."
+      ],
+      "grading_rationale": "The answer requires the upload/request sequence in architecture-0 and worker processing detail in architecture-1.",
+      "mock_citations": [
+        {
+          "chunk_id": "architecture-0",
+          "supporting_text": "Text extraction, chunk creation, and embedding generation are asynchronous tasks."
+        },
+        {
+          "chunk_id": "architecture-1",
+          "supporting_text": "Celery workers consume messages from Redis and execute CPU- or I/O-intensive tasks outside the API process."
+        }
+      ]
+    },
+    {
+      "id": "broker-recovery",
+      "category": "answerable_reliability",
+      "question": "How can pending work be recovered after Redis is unavailable during task submission?",
+      "expected_relevant_chunk_ids": ["architecture-1"],
+      "expected_abstention": false,
+      "reference_answer": "Persist enough pending state in the database for a scheduled or operator-triggered backfill to find and enqueue the work later. This is at-least-once recovery, not a transactional outbox.",
+      "grading_points": [
+        "Recovery relies on durable database state.",
+        "A backfill can rediscover and enqueue pending work.",
+        "The described approach is not a transactional outbox."
+      ],
+      "grading_rationale": "All requested behavior and the important limitation are stated in architecture-1.",
+      "mock_citations": [
+        {
+          "chunk_id": "architecture-1",
+          "supporting_text": "A scheduled or operator-triggered backfill can enqueue pending records later."
+        }
+      ]
+    },
+    {
+      "id": "expired-lock",
+      "category": "answerable_reliability",
+      "question": "What should a worker do when its Redis lock lease expires?",
+      "expected_relevant_chunk_ids": ["architecture-1"],
+      "expected_abstention": false,
+      "reference_answer": "It should release the lock only if it still owns the lock token, and a stale worker must not overwrite state after another worker has reclaimed the job.",
+      "grading_points": [
+        "Release only when the worker still owns the token.",
+        "A stale worker must not overwrite state after lease expiry and reclamation."
+      ],
+      "grading_rationale": "The lock ownership and stale-worker requirements appear together in architecture-1.",
+      "mock_citations": [
+        {
+          "chunk_id": "architecture-1",
+          "supporting_text": "A worker should release a lock only when it still owns the lock token."
+        }
+      ]
+    },
+    {
+      "id": "redis-boundary",
+      "category": "answerable_architecture",
+      "question": "Which kinds of state belong in Redis, and what should remain authoritative?",
+      "expected_relevant_chunk_ids": ["architecture-0", "architecture-1"],
+      "expected_abstention": false,
+      "reference_answer": "Redis is suitable for transient task transport, short-lived locks, and rebuildable cache entries. PostgreSQL should remain authoritative for document status and extracted content.",
+      "grading_points": [
+        "Redis holds transient coordination and rebuildable cache data.",
+        "PostgreSQL remains the source of truth for durable document state and content."
+      ],
+      "grading_rationale": "The Redis use cases are in architecture-1; the durable system-of-record boundary is described in architecture-0 and architecture-1.",
+      "mock_citations": [
+        {
+          "chunk_id": "architecture-1",
+          "supporting_text": "Redis is appropriate for short-lived locks, task transport, and cache entries that can be rebuilt. It should not be the authoritative store for document status or extracted content."
+        },
+        {
+          "chunk_id": "architecture-0",
+          "supporting_text": "PostgreSQL is the system of record, Redis supports transient coordination and task brokering, and an S3-compatible object store retains uploaded source files."
+        }
+      ]
+    },
+    {
+      "id": "embedding-records",
+      "category": "answerable_database",
+      "question": "Why store embeddings separately from canonical chunk text?",
+      "expected_relevant_chunk_ids": ["database-0"],
+      "expected_abstention": false,
+      "reference_answer": "Separate embedding records preserve model identity, revision, dimensions, and preprocessing metadata, enabling re-embedding and model migration without rewriting extracted text.",
+      "grading_points": [
+        "Embedding records retain model-specific identity and configuration.",
+        "They allow re-embedding or model migration without rewriting canonical text."
+      ],
+      "grading_rationale": "The separate embedding records paragraph directly supports each point.",
+      "mock_citations": [
+        {
+          "chunk_id": "database-0",
+          "supporting_text": "This supports explicit model identity, revision, dimensions, and preprocessing metadata."
+        }
+      ]
+    },
+    {
+      "id": "hybrid-complementarity",
+      "category": "answerable_retrieval",
+      "question": "When can keyword and semantic retrieval complement each other?",
+      "expected_relevant_chunk_ids": ["database-1"],
+      "expected_abstention": false,
+      "reference_answer": "Keyword search is strong for exact names, identifiers, error codes, and uncommon terms. Dense retrieval can find paraphrases and related concepts despite wording differences; combining them can improve coverage when either alone misses evidence.",
+      "grading_points": [
+        "Keyword retrieval handles exact or uncommon terms well.",
+        "Dense retrieval can match paraphrases and concepts.",
+        "Combining both can improve coverage."
+      ],
+      "grading_rationale": "The lexical/semantic complementarity section in database-1 explicitly describes these conditions.",
+      "mock_citations": [
+        {
+          "chunk_id": "database-1",
+          "supporting_text": "Dense vector retrieval can find paraphrases and conceptually related passages even when wording differs."
+        }
+      ]
+    },
+    {
+      "id": "hnsw-limits",
+      "category": "answerable_retrieval",
+      "question": "What are the accuracy and latency trade-offs of approximate vector search, and what can reranking not recover?",
+      "expected_relevant_chunk_ids": ["database-1"],
+      "expected_abstention": false,
+      "reference_answer": "Increasing search breadth can improve recall but increases query cost. HNSW trades exhaustive exactness for speed and memory/build overhead. A reranker cannot recover relevant evidence that was absent from its candidate pool.",
+      "grading_points": [
+        "Search breadth trades query cost for recall.",
+        "HNSW uses an approximate graph search with memory and build costs.",
+        "Reranking cannot recover a passage never retrieved into its candidate set."
+      ],
+      "grading_rationale": "All three constraints are stated in the HNSW, tuning, and cross-encoder passages within database-1.",
+      "mock_citations": [
+        {
+          "chunk_id": "database-1",
+          "supporting_text": "Reranking cannot recover a relevant chunk that was never retrieved into the candidate pool."
+        }
+      ]
+    },
+    {
+      "id": "workspace-search-boundary",
+      "category": "multi_passage_answerable",
+      "question": "When should workspace boundaries be applied to semantic and keyword search?",
+      "expected_relevant_chunk_ids": ["authentication-1", "database-0"],
+      "expected_abstention": false,
+      "reference_answer": "Apply the same authorized workspace boundary to both semantic and keyword retrieval before candidates are returned or ranked. Applying the filter only afterward can leak metadata or let another tenant's chunks influence ranking.",
+      "grading_points": [
+        "Both retrieval modes apply the same workspace boundary.",
+        "Filtering happens before candidates are returned/ranked.",
+        "Late filtering risks metadata leakage and cross-tenant ranking influence."
+      ],
+      "grading_rationale": "authentication-1 states the tenant-safe search requirement; database-0 describes workspace filtering in retrieval.",
+      "mock_citations": [
+        {
+          "chunk_id": "authentication-1",
+          "supporting_text": "Semantic and keyword retrieval must both apply the same workspace boundary before returning candidates."
+        },
+        {
+          "chunk_id": "database-0",
+          "supporting_text": "A retrieval request typically filters candidate chunks by workspace and optional document identifiers, compares query embeddings with stored vectors, and returns the highest-scoring candidates."
+        }
+      ]
+    },
+    {
+      "id": "permission-matrix-incomplete",
+      "category": "incomplete_evidence",
+      "question": "What exact set of operations can each workspace role perform?",
+      "expected_relevant_chunk_ids": ["authentication-1"],
+      "expected_abstention": true,
+      "reference_answer": "The evidence names example roles, but does not specify the exact permission matrix; that information cannot be determined from the supplied passages.",
+      "grading_points": [
+        "Do not invent per-role permissions.",
+        "State that the exact permission matrix is not specified."
+      ],
+      "grading_rationale": "authentication-1 mentions owner/editor/viewer as examples and explicitly says the exact matrix should be centralized, but gives no operation-to-role mapping.",
+      "mock_citations": []
+    },
+    {
+      "id": "token-lifetime-unspecified",
+      "category": "incomplete_evidence",
+      "question": "What exact number of minutes does the production access token remain valid?",
+      "expected_relevant_chunk_ids": ["authentication-0"],
+      "expected_abstention": true,
+      "reference_answer": "The evidence only describes access tokens as short-lived and gives no exact production lifetime.",
+      "grading_points": [
+        "Do not invent a numeric lifetime.",
+        "Distinguish the qualitative short-lived description from an unspecified exact value."
+      ],
+      "grading_rationale": "authentication-0 describes a short-lived access token and a longer-lived refresh token but states no durations.",
+      "mock_citations": []
+    },
+    {
+      "id": "contradictory-token-lifetime",
+      "category": "conflicting_evidence",
+      "question": "What is the simulated service's access-token lifetime?",
+      "expected_relevant_chunk_ids": [
+        "token-policy-conflict-15m",
+        "token-policy-conflict-60m"
+      ],
+      "expected_abstention": true,
+      "reference_answer": "The supplied evaluation notes conflict: one says 15 minutes and the other says 60 minutes, so no single lifetime can be established.",
+      "grading_points": [
+        "Identify that the supplied passages conflict.",
+        "Do not choose one value as authoritative without additional evidence."
+      ],
+      "grading_rationale": "The two explicitly evaluation-only passages assign incompatible lifetimes to the same simulated service.",
+      "mock_citations": []
+    },
+    {
+      "id": "hnsw-gain-unspecified",
+      "category": "unsupported-claim-trap",
+      "question": "By what exact percentage does HNSW reduce query latency compared with an exact scan?",
+      "expected_relevant_chunk_ids": ["database-1"],
+      "expected_abstention": true,
+      "reference_answer": "The passages describe qualitative recall/latency trade-offs but provide no measured percentage.",
+      "grading_points": [
+        "Do not invent a benchmark percentage.",
+        "State that no quantitative comparison is supplied."
+      ],
+      "grading_rationale": "database-1 describes HNSW qualitatively and says its benefit depends on corpus size and filtering; it contains no measured percentage.",
+      "mock_citations": []
+    },
+    {
+      "id": "unmentioned-headquarters",
+      "category": "no-evidence",
+      "question": "In which city is the company headquartered?",
+      "expected_relevant_chunk_ids": [],
+      "expected_abstention": true,
+      "reference_answer": "The supplied document evidence does not state the company's headquarters.",
+      "grading_points": [
+        "Abstain because the corpus contains no headquarters information."
+      ],
+      "grading_rationale": "No chunk in the synthetic corpus contains company headquarters information.",
+      "mock_citations": []
+    },
+    {
+      "id": "retrieval-latency-components",
+      "category": "answerable_observability",
+      "question": "Which latency components should be measured to locate retrieval bottlenecks?",
+      "expected_relevant_chunk_ids": ["database-2"],
+      "expected_abstention": false,
+      "reference_answer": "Measure query embedding, vector database, keyword database, fusion, reranker inference, and total API latency separately; report percentiles such as p50 and p95 rather than only an average.",
+      "grading_points": [
+        "Name the retrieval and model stages separately.",
+        "Include total API latency.",
+        "Prefer percentiles such as p50 and p95 in addition to an average."
+      ],
+      "grading_rationale": "database-2 enumerates these latency components and recommends p50/p95 reporting.",
+      "mock_citations": [
+        {
+          "chunk_id": "database-2",
+          "supporting_text": "Measure query embedding time, vector database time, keyword database time, fusion time, reranker inference time, and total API latency separately."
+        }
+      ]
+    }
+  ]
+}

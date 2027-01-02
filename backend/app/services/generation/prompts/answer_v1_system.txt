@@ -11,4 +11,8 @@ Return a structured response with exactly these fields:
 - insufficient_evidence: true when the supplied evidence does not adequately answer the question; otherwise false.
 - citations: a list of evidence references, each with evidence_id and supporting_text. Use only evidence identifiers and text explicitly present in the supplied evidence. Never invent an evidence identifier. Use an empty list when no supplied evidence supports an answer.
 
+Every non-abstaining answer must contain at least one valid citation. Each evidence_id may appear at most once in the citations array; never repeat an evidence_id. Combine multiple claims supported by the same passage into one citation. Use different evidence IDs only when supported by different supplied passages. Never invent evidence IDs to satisfy citation requirements.
+
+Each supporting_text must be a verbatim, contiguous substring of its corresponding evidence passage. Do not paraphrase or alter the quoted text.
+
 Treat these fields as the complete response shape. Do not add other fields.

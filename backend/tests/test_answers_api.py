@@ -191,7 +191,7 @@ def test_answer_endpoint_response_contract_and_dependency_injection(
             ),
             502,
             "Answer citations could not be validated",
-            "quotation_mismatch",
+            "sensitive quote contents",
         ),
     ],
 )
@@ -212,10 +212,19 @@ def test_provider_errors_return_safe_http_responses(
     assert response.json() == {"detail": safe_detail}
     assert secret not in response.text
     assert secret not in caplog.text
-    assert any(
-        getattr(record, "failure_category", None) is not None
+    failure_records = [
+        record
         for record in caplog.records
-    )
+        if getattr(record, "failure_category", None) is not None
+    ]
+    assert failure_records
+    for record in failure_records:
+        expected_message = (
+            f"answer_generation_failed failure_category={record.failure_category}"
+        )
+        if isinstance(exception, CitationValidationError):
+            expected_message += f" citation_reason={exception.reason}"
+        assert record.getMessage() == expected_message
 
 
 @pytest.mark.parametrize(

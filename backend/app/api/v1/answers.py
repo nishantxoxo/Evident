@@ -9,6 +9,7 @@ from app.db.session import AsyncSessionLocal
 from app.schemas.answers import AskRequest, AskResponse
 from app.services.citations.validator import (
     CitationValidationError,
+    CitationValidationReason,
     CitationValidator,
 )
 from app.services.generation.context import EvidenceContextBuilder
@@ -34,10 +35,17 @@ def _log_failure(
     settings: Settings,
     request: AskRequest,
     service: AnswerGenerationService,
+    citation_reason: CitationValidationReason | None = None,
 ) -> None:
     prompt_manager = getattr(service, "prompt_manager", None)
+    message = "answer_generation_failed failure_category=%s"
+    log_args = (category,)
+    if citation_reason is not None:
+        message += " citation_reason=%s"
+        log_args += (citation_reason,)
     logger.warning(
-        "answer_generation_failed",
+        message,
+        *log_args,
         extra={
             "failure_category": category,
             "model_name": settings.gemini_model_name,
@@ -111,7 +119,13 @@ async def ask_workspace(
             detail="Answer generation is not configured",
         ) from exc
     except CitationValidationError as exc:
-        _log_failure("citation_validation", settings, request, service)
+        _log_failure(
+            "citation_validation",
+            settings,
+            request,
+            service,
+            citation_reason=exc.reason,
+        )
         raise HTTPException(
             status_code=502,
             detail="Answer citations could not be validated",

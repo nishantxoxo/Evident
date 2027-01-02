@@ -87,7 +87,12 @@ Implemented in Phase 2: PDF upload validation and SHA-256 deduplication, MinIO s
 
 Implemented in Phase 3: local BGE Small embeddings, model-versioned `ChunkEmbedding` records, Celery embedding tasks and backfill, workspace-scoped pgvector cosine search, embedding status, and a small retrieval evaluation suite.
 
-Not implemented: hybrid retrieval, RRF, cross-encoder reranking, Gemini generation, claim verification, and contradiction detection.
+Implemented in Phase 4: semantic, keyword, hybrid/RRF, and cross-encoder
+reranked search with a versioned synthetic retrieval benchmark.
+
+Implemented in Phase 5.1–5.6: Gemini-backed structured generation, versioned
+prompts, bounded evidence context, the local-development Ask API, and
+server-side evidence-ID and quotation provenance validation.
 
 Start the Celery worker on Windows:
 
@@ -132,6 +137,8 @@ Invoke-RestMethod `
 ```
 
 The hybrid benchmark is documented in [hybrid-retrieval.md](docs/hybrid-retrieval.md).
+The Phase 5.7 RAG evaluation dataset, metric definitions, mocked runner, and
+opt-in real-Gemini workflow are documented in [evaluation.md](docs/evaluation.md).
 
 ## Ask API (local development only)
 
@@ -147,13 +154,19 @@ Invoke-RestMethod `
 ```
 
 Optional `document_ids` can restrict retrieval to documents in the workspace.
-The response's `provisional_citations` are model-generated evidence references,
-not verified citations. The API has no caller authentication or workspace
-authorization and is disabled unless `ENVIRONMENT` is `local` or
-`development`. Do not expose it publicly; bind the development server to
-loopback and use only with trusted local data. This is not production-ready
-security. Citation verification and trusted source metadata reconstruction are
-planned separately.
+The response's `verified_citations` contain only server-resolved source
+metadata. The server requires each evidence ID to match retrieved context and
+each supporting quotation to match the original passage exactly or after
+whitespace collapsing. This establishes provenance, not semantic entailment or
+the factual correctness of the full answer. Invalid citations fail the request
+instead of being silently omitted; duplicate evidence IDs and non-abstaining
+answers without citations also fail. An empty citation list is accepted only
+when the answer abstains for insufficient evidence.
+
+The API has no caller authentication or workspace authorization and is
+disabled unless `ENVIRONMENT` is `local` or `development`. Do not expose it
+publicly; bind the development server to loopback and use only with trusted
+local data. This is not production-ready security.
 
 Start the Celery worker:
 
